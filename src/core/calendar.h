@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // The calendar of the game (docs/detail-world-model.md section 2.1). day 0 is the scenario's start date.
 #include <string>
 

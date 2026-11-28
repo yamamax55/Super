@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // The look of the new executable's windows (tasks/dx11-rebuild/plan.md section 2.1, D19 section 2.1): the colours, the
 // Japanese font and the shared marks. New executable only (app_main.cpp); the tests never build this file. The colour values

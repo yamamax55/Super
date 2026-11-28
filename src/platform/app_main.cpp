@@ -1,4 +1,4 @@
-// The executable's entry (MVP; docs/detail-build-test.md section 2). Written new for Super instead of g4exlike's app_main.cpp,
+﻿// The executable's entry (MVP; docs/detail-build-test.md section 2). Written new for Super instead of g4exlike's app_main.cpp,
 // which drew the space game's screens: a window with Direct3D 11 and Dear ImGui, --capture-ui (an offscreen 1920x1080 frame
 // saved as PNG) and --headless (the days without a window; d3d11.dll is delay-loaded and never touched there).
 #include <algorithm>

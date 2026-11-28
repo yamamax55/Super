@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // The automatic morning (the headless policies, the capture scenes and the desk's 「おまかせ発注」): orders and, for
 // randomPrices, a few price moves, made only through the commands like a player.
 #include <cstdint>

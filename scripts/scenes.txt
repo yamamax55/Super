@@ -1,2 +1,4 @@
 # The scenes the preview job captures (one per line; the same names as uiSceneNames() in src/ui/ui_app_view.cpp).
 title
+desk-day1
+game-month

@@ -18,7 +18,7 @@ RULES = [
     ("world", "observe/", set()), ("world", "belief/", set()), ("world", "sim/", set()), ("world", "ui/", set()),
     ("ontology", "belief/", set()), ("ontology", "world/", set()),
     ("core", "world/", set()), ("core", "belief/", set()), ("core", "model/", set()), ("core", "sim/", set()),
-    ("ui", "sim/", {"sim/public.h", "sim/game.h"}),
+    ("ui", "sim/", {"sim/public.h", "sim/autoplay.h"}),
 ]
 WINDOWS = re.compile(r"^(windows|d3d11|dxgi|wrl/|imgui|implot|vendor/imgui|vendor/implot|vendor/directxtk)", re.I)
 inc = re.compile(r'^\s*#\s*include\s*([<"])([^">]+)[">]')

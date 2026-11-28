@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // 「なぜ？」 (docs/detail-observation-belief.md section 4): the change of a value from the previous day split into the believed
 // effects of the observed causes, in effect id order (sequential swap), with the rest as 「その他」.
 #include <string>
