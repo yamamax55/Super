@@ -14,6 +14,7 @@
 | 確定 | g4exlike の資産（コード・道具・開発の手順）を使い、DirectX（Direct3D 11）で作る | ユーザーの指示 |
 | 確定 | 実装は GLM の作業員に回す。司令塔（計画・統合の判断・レビューの採否・目視）は Claude Code | ユーザーの指示、g4exlike AGENTS.md §8 |
 | 確定 | コードと文書は Super リポジトリに置く | ユーザーの指示「Push先はsuperのリポジトリ」 |
+| 確定 | 検証（ビルド・テスト・preview）に GitHub Actions を使う（g4exlike は 2026-11-19 にやめたが、Super は使う） | ユーザーの指示「Git hub actionを使って」（2026-11-28） |
 | 案（要決定） | §2 以降の全部。とくに §11 の「決めること」 | この文書 |
 
 g4exlike から引き継ぐ前提（案）：Steam での販売を意識する（実在の会社・商標・人物を出さない、来歴の分からない素材を使わない、利用者個人の API 契約に頼る機能を必須にしない）。
@@ -201,13 +202,18 @@ g4exlike の「世界の網」（`ontology.h`。型・関係・見え方・決�
 
 - 司令塔（Claude Code）：要件・設計・`worker-prompt.md` の作成（担当ファイル・入力・出力・完成条件・試験の名前の骨組み）・差分の確認・テストの実行・preview の目視・コミット・PR。
 - GLM（`scripts/glm-worker.ps1`、`glm-5.4`）：部品と単体テスト、写した土台の名前の置き換え、データの JSON、範囲の決まった修正。読むだけの調べものはまず Gemini。
-- 注意：作業員の道具は Windows の PowerShell で動く。**このクラウドの箱（Linux）では GLM・Gemini・MSVC のビルド・preview を動かせない**。実装の段は、ユーザーの Windows の機械で動く Claude Code のセッション（またはその機械をこのセッションにつなぐ）で行う。
+- 検証は GitHub Actions（`.github/workflows/check.yml`）で行う。Super は公開リポジトリなので、Windows の実行環境も無料の枠で使える。
+  - 今（M0 の前）：文書の検査（`scripts/check_docs.py`。制御文字・単独の CR・壊れた相対リンク）と、Windows の実行環境の Visual Studio・MSVC・Windows SDK の版の記録。
+  - M0 から：`windows-latest` で本体のビルド（`/WX`）・`tests/run.ps1`・`run-preview.ps1`（WARP で 1920×1080 を撮る）を回し、PNG と窓の一覧を成果物（artifact）として残す。司令塔は成果物を取り寄せて PNG を目で見る。
+  - g4exlike の道具（obj の共有キャッシュ・機械全体のビルドの枠・E ドライブの台帳）は、実行環境が毎回まっさらなので、Actions では切る（`G4EX_OBJ_CACHE=off` に当たる設定）。版の予約（`reserve-version.ps1`）の台帳はリポジトリの中のファイルに替える。
+- 注意：作業員の道具（`glm-worker.ps1`・`gemini-worker.ps1`）は Windows の PowerShell で動き、このクラウドの箱（Linux）では動かない。GLM の作業員を Actions で動かすか（鍵 `ZAI_API_KEY` をリポジトリの secret に置き、`workflow_dispatch` で `tasks/<id>/worker-prompt.md` を渡して、結果をブランチに push する）、ユーザーの Windows の機械で動かすかは D7 で決める。
 
 ## 10 非機能要件
 
 | 項目 | 要件 |
 |---|---|
-| 環境 | C++17、Windows、Visual Studio 2026（MSVC）、Win32 + Direct3D 11 + Dear ImGui。外部ライブラリは §9.1 のものだけ |
+| 環境 | C++17、Windows、Visual Studio 2026（MSVC）、Win32 + Direct3D 11 + Dear ImGui。外部ライブラリは §9.1 のものだけ。GitHub Actions の `windows-latest` に入っている Visual Studio の版を `check.yml` の記録で確かめ、2026 が無ければ、実行環境に合わせるか、入れる手順を足すかを決める |
+| 検証の場所 | GitHub Actions（§9.4）。PR ごとに文書の検査、M0 からはビルド・テスト・preview |
 | 決定性 | 同じ種・同じ操作で同じ結果。保存→再開で同じ結果。乱数は決まった乱数の部品だけ |
 | 保存 | 毎日の終わりに自動保存。開発中は互換を持たず、版の違う保存は拒む。発売の前に互換の方針を決める |
 | 性能 | §5.2 の目標。画面は 60fps（1920×1080、内蔵 GPU） |
@@ -225,7 +231,7 @@ g4exlike の「世界の網」（`ontology.h`。型・関係・見え方・決�
 | D4 | 時間の刻み：1日3区間か、時間ごとか | 1日3区間（朝・営業・閉店） | ユーザー |
 | D5 | 「もし〜なら」を、真の世界で計算するやさしい難易度を置くか | 置かない（最初の版） | ユーザー |
 | D6 | 商品の数と抽象度（実在の店は数千〜数万の品。ゲームは約120） | 約120 | ユーザー |
-| D7 | 実装のセッションをどこで動かすか（§9.4 の注意） | ユーザーの Windows の機械 | ユーザー |
+| D7 | GLM の作業員をどこで動かすか（§9.4 の注意）。検証は GitHub Actions に決まった | Actions（`ZAI_API_KEY` を secret に置く）。Gemini（Antigravity CLI）は Actions で動くか未確認 | ユーザー |
 | D8 | g4exlike の開発規則を Super にどこまで写すか | ほぼ全部（宇宙に固有の行だけ消す） | ユーザー |
 | D9 | 英語版・Steam Deck | M5 で判断 | ユーザー |
 
@@ -241,3 +247,4 @@ g4exlike の「世界の網」（`ontology.h`。型・関係・見え方・決�
 ## 更新履歴
 
 - v0.1（2026-11-28）：たたき台を作成。Gemini の相談の前。
+- v0.1a（2026-11-28）：ユーザーの指示「Git hub actionを使って」で、検証の場所を GitHub Actions にした（§1・§9.4・§10・D7）。

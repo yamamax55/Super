@@ -1,0 +1,41 @@
+name: check
+
+# 2026-11-28 のユーザーの指示「Git hub actionを使って」。Super は Windows でしか動かないビルド・テスト・preview を
+# GitHub Actions の Windows の実行環境で確かめる（要件定義書 §9.4・§10）。コードが入るまでは、文書の検査と、
+# 実行環境のツールチェーン（Visual Studio・MSVC・Windows SDK）の版の記録だけを行う。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Markdown files
+        run: python3 scripts/check_docs.py
+
+  windows-toolchain:
+    runs-on: windows-latest
+    steps:
+      - name: Record the toolchain on the runner
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $lines = @("## Windows runner toolchain", "", "- image: $env:ImageOS $env:ImageVersion")
+          $installs = & $vswhere -all -products * -format json | ConvertFrom-Json
+          foreach ($i in $installs) { $lines += "- Visual Studio: $($i.displayName) $($i.installationVersion) ($($i.installationPath))" }
+          $latest = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $vcvars = Join-Path $latest 'VC\Auxiliary\Build\vcvars64.bat'
+          $cl = cmd /c "call `"$vcvars`" >nul && cl" 2>&1 | Select-Object -First 1
+          $lines += "- MSVC (latest VS with C++ tools): $cl"
+          $sdk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Include' -Directory | Sort-Object Name | Select-Object -ExpandProperty Name
+          $lines += "- Windows SDK: $($sdk -join ', ')"
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          $lines | ForEach-Object { Write-Output $_ }
