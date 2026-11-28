@@ -14,6 +14,7 @@
 
 - この作業場所は Linux で、MSVC のビルド・テスト・preview は動かない（検証は司令塔が GitHub Actions の Windows で行う）。使ってよい確認のコマンドは次だけ。`2>&1`・パイプ・`&&` を付けない。
   - `python3 scripts/check_docs.py`
+  - `scripts/test-linux.sh` と `scripts/test-linux.sh <doctest の名前の絞り込み>`（ロジックの試験を g++ でビルドして実行する。書いたら必ず通す）
   - `git status --short` と `git diff`（それぞれ単独で）
 - 依頼に g++ の構文の確認が書かれているときだけ、その形のまま実行する。
 

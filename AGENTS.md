@@ -26,6 +26,7 @@
 |---|---|---|---|
 | 文書の検査 | ローカル（Linux）と Actions | `python3 scripts/check_docs.py` | 制御文字・単独の CR・壊れた相対リンク |
 | ロジックの構文の確認 | ローカル（Linux） | `g++ -std=c++17 -fsyntax-only -Isrc <ファイル>` | Windows に依らないロジック（`core`・`ontology`・`model`・`world`・`observe`・`belief`・`books`・`sim`）だけ |
+| ロジックの試験 | ローカル（Linux） | `scripts/test-linux.sh [絞り込み]` | ロジックの層と `tests/*.cpp` を g++ でビルドして実行する（`-Werror`）。Windows の `tests/run.ps1` と同じ試験 |
 | GLM の作業員 | ローカル（Linux） | `scripts/glm-worker.sh <task-id> [--read-only]` | §8 |
 | 本体のビルド | Actions（Windows） | `src/build-app.ps1` | M0 で g4exlike から写す。`/utf-8`・`/MT`・`/WX`、通れば警告0 |
 | ロジックのテスト | Actions（Windows） | `tests/run.ps1`（`-Filter` で一部） | M0 で写す |
@@ -141,7 +142,7 @@ Z.ai の GLM Coding Plan（定額）で動く Claude Code を作業員として�
   - 書く作業：`glm-5.4`。worktree `work/glm/<id>`（ブランチ `glm/<id>`）で行う。
   - 読むだけ：`--read-only`（既定のモデル `glm-5.3-flash`）。この checkout で Read・Glob・Grep だけ。大きな文書の照合は `--timeout 28` にする（14分で切れたことがある）。
   - 結果は `work/glm/<id>.json`、台帳は `work/glm/usage.tsv`。
-- 作業員の箱では MSVC のビルド・テスト・preview が動かない。作業員に許すのは、編集と `check_docs.py`・`git status --short`・`git diff`・`g++ -std=c++17 -fsyntax-only` だけ。ビルドとテストは司令塔が Actions で回す。
+- 作業員の箱では MSVC のビルド・テスト・preview が動かない。作業員に許すのは、編集と `check_docs.py`・`git status --short`・`git diff`・`g++ -std=c++17 -fsyntax-only`・`scripts/test-linux.sh` だけ。ビルドとテストは司令塔が Actions で回す。
 - 鍵：`ZAI_API_KEY`（環境の変数）から読み、作業員のプロセスにだけ渡す。表示・保存・コミットしない。作業員は空の環境から始め、司令塔の設定・セッションに触れない。
 - 同時に動かすのは5本まで（6本目は終了コード 4）。5時間の枠の残りが 1,000 を切ると起動しない（終了コード 3）。そのときは司令塔が Claude（Sonnet のサブエージェント）で行う。
 - 回す作業：部品と単体テスト、写した土台の名前の置き換え、データの JSON、範囲の決まった不具合の修正、採用を決めたレビュー指摘のうち直し方が決まっているもの、設計書の機械的な更新、読むだけの調べもの・照合。

@@ -69,7 +69,7 @@ else
   cwd=$out_dir/$task
   if [ ! -d "$cwd" ]; then git -C "$root" worktree add -q "$cwd" -b "glm/$task" "$base" || fallback "git worktree add failed"; fi
   perm=acceptEdits
-  allowed='Read,Glob,Grep,Edit,Write,Bash(python3 scripts/check_docs.py),Bash(git status --short),Bash(git diff),Bash(g++ -std=c++17 -fsyntax-only:*)'
+  allowed='Read,Glob,Grep,Edit,Write,Bash(python3 scripts/check_docs.py),Bash(git status --short),Bash(git diff),Bash(g++ -std=c++17 -fsyntax-only:*),Bash(scripts/test-linux.sh:*),Bash(scripts/test-linux.sh)'
   denied='Agent,WebFetch,WebSearch,NotebookEdit,Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git worktree:*),Bash(git reset:*)'
 fi
 add_dir=(); [ -n "$extra_read" ] && add_dir=(--add-dir "$extra_read")
