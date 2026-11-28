@@ -1,8 +1,7 @@
 name: check
 
-# 2026-11-28 のユーザーの指示「Git hub actionを使って」。Super は Windows でしか動かないビルド・テスト・preview を
-# GitHub Actions の Windows の実行環境で確かめる（要件定義書 §9.4・§10）。コードが入るまでは、文書の検査と、
-# 実行環境のツールチェーン（Visual Studio・MSVC・Windows SDK）の版の記録だけを行う。
+# 2026-11-28 のユーザーの指示「Git hub actionを使って」。Windows でしか動かないビルド・テスト・preview を
+# GitHub Actions の Windows の実行環境で確かめる（AGENTS.md §2、構成の詳細設計 §4）。
 
 on:
   pull_request:
@@ -20,22 +19,61 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check Markdown files
         run: python3 scripts/check_docs.py
+      - name: Check the include directions
+        run: python3 scripts/check_layers.py
 
-  windows-toolchain:
-    runs-on: windows-latest
+  logic-linux:
+    runs-on: ubuntu-latest
     steps:
-      - name: Record the toolchain on the runner
+      - uses: actions/checkout@v4
+      - name: Build and run the logic tests with g++
+        run: scripts/test-linux.sh
+
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the game
+        shell: pwsh
+        run: ./src/build-app.ps1
+      - name: Run the tests
+        shell: pwsh
+        run: ./tests/run.ps1
+      - name: Headless, 365 days, 20 seeds
+        if: hashFiles('src/sim/*.cpp') != ''
         shell: pwsh
         run: |
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          $lines = @("## Windows runner toolchain", "", "- image: $env:ImageOS $env:ImageVersion")
-          $installs = & $vswhere -all -products * -format json | ConvertFrom-Json
-          foreach ($i in $installs) { $lines += "- Visual Studio: $($i.displayName) $($i.installationVersion) ($($i.installationPath))" }
-          $latest = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          $vcvars = Join-Path $latest 'VC\Auxiliary\Build\vcvars64.bat'
-          $cl = cmd /c "call `"$vcvars`" >nul && cl" 2>&1 | Select-Object -First 1
-          $lines += "- MSVC (latest VS with C++ tools): $cl"
-          $sdk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Include' -Directory | Sort-Object Name | Select-Object -ExpandProperty Name
-          $lines += "- Windows SDK: $($sdk -join ', ')"
-          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
-          $lines | ForEach-Object { Write-Output $_ }
+          $failed = @()
+          foreach ($seed in 1..20) {
+            $out = Join-Path $PWD.Path "work/headless/s$seed"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            $p = Start-Process -FilePath ./outputs/super.exe -ArgumentList "--headless --days 365 --seed $seed --out `"$out`"" -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$out/stdout.log"
+            Get-Content "$out/stdout.log"
+            if ($p.ExitCode -ne 0) { $failed += "seed $seed exited $($p.ExitCode)" }
+          }
+          if ($failed.Count) { throw ($failed -join '; ') }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: headless-${{ github.run_id }}-${{ github.run_attempt }}
+          path: work/headless/
+          if-no-files-found: ignore
+      - name: Capture the scenes
+        shell: pwsh
+        run: |
+          $failed = @()
+          $scenes = @(Get-Content scripts/scenes.txt | Where-Object { $_ -and -not $_.StartsWith('#') })
+          foreach ($scene in $scenes) {
+            ./scripts/run-preview.ps1 -Name $scene -TimeoutSeconds 600
+            if ($LASTEXITCODE -ne 0) { $failed += "$scene exited $LASTEXITCODE" }
+          }
+          ./scripts/run-preview.ps1 -Name no-such-scene
+          if ($LASTEXITCODE -ne 2) { $failed += "an unknown scene exited $LASTEXITCODE (expected 2)" }
+          if ($failed.Count) { throw ($failed -join '; ') }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: work/preview/
+          if-no-files-found: warn
