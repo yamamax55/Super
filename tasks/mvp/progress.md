@@ -14,11 +14,13 @@
 - `Game` は `sim/public.h` で不透明にした（`GamePtr`）。画面が真の世界の状態に触れない形を型で守る。
 - ヘッドレスの方針（`keep`・`random`）と画面の「おまかせ発注」を `sim/autoplay` に1つにした。
 
+- UTC 18:25〜19:05：第1波・画面・第2波を取り込み、司令塔が直した（`checks.md` の M1〜M8）。Linux の試験 13 件合格、ヘッドレス 365 日は keep で完走。`9f47d36` を push。
+
 ## 未解決
-- 第2波：mvp-day（真の世界の1日）・mvp-belief（観測の記録・なぜ？）は、第1波の取り込み後に起動する（依頼文は書いてある）。
-- E の試験（`testBeliefIgnoresTrueParams`）は、`belief/` が本当の係数を受け取る口を持たない形で守っている（`check_layers.py` と型）。振る舞いの試験は MVP では書かない。
+- Windows の全部の試験・ヘッドレス 20 本・3場面（`9f47d36` の Actions）。
+- 場面の PNG の目視（`git fetch origin ci-previews` で取る）。
 
 ## 次の一手
-1. 第1波の作業員の差分を読み、`scripts/test-linux.sh` を回して取り込む（`work/glm/<id>` から主の checkout へ写す）。
-2. 第2波（mvp-day・mvp-belief）を起動する。
-3. 画面の差分を取り込み、Actions で Windows のビルドと場面を回し、PNG を目で見る。
+1. `9f47d36` の Actions の結果を見る。落ちたら直す。
+2. `git fetch origin ci-previews` で PNG を取り、`title.png`・`desk-day1.png`・`game-month.png` を Read で見る。崩れがあれば直す。
+3. 完成条件（`task.md`）を全部確かめ、`checks.md` の判定の表を書き、PR の本文を直して止める（ユーザーの指示「MVP完成で停止」）。
