@@ -56,5 +56,6 @@ if ($code -ne 0) { Write-Output "build-app: exit $code, warnings $warnings"; exi
 
 $assetsOut = Join-Path $outputs 'assets'
 New-Item -ItemType Directory -Force $assetsOut | Out-Null
-Get-ChildItem (Join-Path $repo 'assets') -Filter *.json | Copy-Item -Destination $assetsOut -Force
+$assetsIn = Join-Path $repo 'assets'
+if (Test-Path $assetsIn) { Get-ChildItem $assetsIn -Filter *.json | Copy-Item -Destination $assetsOut -Force }
 Write-Output "build-app: exit 0, warnings $warnings"

@@ -9,6 +9,10 @@ struct Date { int year = 2027, month = 4, day = 1; };
 struct Calendar {
     Date start;   // the date of day 0
     int paydayOfMonth = 25;
+    // Weather normals by month (index 0 = January; tools/ bakes them from JMA data later). MVP: Tokyo-like defaults.
+    double rainRate[12] = {0.17,0.20,0.33,0.33,0.33,0.40,0.37,0.27,0.40,0.37,0.27,0.17};
+    double tempMean[12] = {9.8,10.9,14.2,19.4,23.6,26.1,29.9,31.3,27.5,22.0,16.7,12.0};
+    double tempSd = 3.0;
 };
 
 Date dateOfDay(const Calendar& cal, int day);           // proleptic Gregorian
