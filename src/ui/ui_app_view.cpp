@@ -338,12 +338,12 @@ private:
         ImGui::SetNextWindowSize(size);
         ImGui::Begin("題名###title", nullptr,
                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground);
-        if (ImFont* font = uiTitleFont()) ImGui::PushFont(font, 96.0f);
+        ImGui::PushFont(uiTitleFont(), 96.0f);   // without the title face: the main face at 96 px
         const char* title = "Super";
         const ImVec2 t = ImGui::CalcTextSize(title);
         ImGui::SetCursorPos(ImVec2((size.x - t.x) * 0.5f, size.y * 0.30f));
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(uiGold()), "%s", title);
-        if (uiTitleFont()) ImGui::PopFont();
+        ImGui::PopFont();
         const char* sub = "スーパーマーケット経営シミュレーション";
         const ImVec2 s = ImGui::CalcTextSize(sub);
         ImGui::SetCursorPos(ImVec2((size.x - s.x) * 0.5f, size.y * 0.30f + t.y + 16.0f));

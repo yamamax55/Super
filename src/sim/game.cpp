@@ -60,7 +60,7 @@ void raiseNotices(Game& g, const DayResult& r) {
     for (const auto& [id, s] : r.sales) if (s.stockout[0] || s.stockout[1] || s.stockout[2]) ++stockouts;
     const int customers = r.customers[0] + r.customers[1] + r.customers[2];
     char line[256];
-    std::snprintf(line, sizeof line, "%d日目：客数 %d 人、売上 %lld 円、欠品した商品 %d", r.day + 1, customers,
+    std::snprintf(line, sizeof line, "客数 %d 人、売上 %lld 円、欠品した商品 %d", customers,
                   static_cast<long long>(r.revenue), stockouts);
     g.notices.push_back(Notice{r.day, line, false});
     if (g.world.gameOver) g.notices.push_back(Notice{r.day, "資金が尽きました。経営は終わりです。", true});

@@ -104,9 +104,12 @@ void stopImGui() {
     ImPlot::DestroyContext();
     ImGui::DestroyContext();
 }
-void drawFrame(D3dDevice& d, UiApp& app) {
+// fixedSize: the capture's 1920x1080, set after the Win32 backend (which reads the hidden window's client size, smaller than
+// the requested one on a small desktop).
+void drawFrame(D3dDevice& d, UiApp& app, bool fixedSize = false) {
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
+    if (fixedSize) ImGui::GetIO().DisplaySize = ImVec2(static_cast<float>(d.width), static_cast<float>(d.height));
     ImGui::NewFrame();
     app.frame();
     ImGui::Render();
@@ -185,10 +188,7 @@ int runCapture(HINSTANCE instance, const std::string& scene, const std::filesyst
     std::string appError;
     auto app = makeUiApp(UiAppConfig{executableDirectory() / L"assets", out / L"saves"}, appError);
     if (!app || !app->prepareScene(scene, appError)) { report("capture: " + appError); stopImGui(); return 2; }
-    for (int i = 0; i < 4; ++i) {   // ImGui lays the windows out over the first frames
-        ImGui::GetIO().DisplaySize = ImVec2(1920.0f, 1080.0f);
-        drawFrame(d, *app);
-    }
+    for (int i = 0; i < 4; ++i) drawFrame(d, *app, true);   // ImGui lays the windows out over the first frames
     const auto problems = app->checkScene(scene);
     const auto png = out / std::filesystem::u8path(scene + ".png");
     if (!d3dSavePng(d, png, error)) { report("capture: PNG not written: " + narrow(error)); stopImGui(); return 2; }
