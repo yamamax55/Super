@@ -1,0 +1,13 @@
+{
+  "startCash": 3000000,
+  "rentPerMonth": 900000,
+  "utilitiesPerHour": 4000,
+  "laborPerHour": 12000,
+  "openMinute": 540,
+  "closeMinute": 1260,
+  "baseAttraction": 0.0,
+  "outsideAttraction": -1.5,
+  "startReputation": 500,
+  "minPriceRatio": 0.3,
+  "maxPriceRatio": 3.0
+}

@@ -1,0 +1,66 @@
+#include "vendor/doctest/doctest.h"
+#include "test_paths.h"
+#include "core/game_data.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+namespace {
+
+bool lists(const std::vector<std::string>& problems, const std::string& problem) {
+    return std::find(problems.begin(), problems.end(), problem) != problems.end();
+}
+
+}  // namespace
+
+// E: the game data read from assets/ is complete and consistent, and the check names every problem (docs/detail-save-data.md
+// section 2.2).
+TEST_CASE("testDataValidationCollectsAll") {
+    SUBCASE("the real assets load without problems") {
+        const sm::DataResult result = sm::loadGameData(sm::test::assetsDir());
+
+        std::string listed;
+        for (const std::string& problem : result.problems) listed += problem + "\n";
+        INFO(listed);
+        CHECK(result.problems.empty());
+        CHECK(result.data.products.size() == 120);
+        CHECK(result.data.categories.size() == 15);
+        CHECK(result.data.segments.size() == 6);
+        CHECK(result.data.districts.size() == 4);
+    }
+
+    SUBCASE("a damaged GameData returns every problem, not only the first") {
+        sm::GameData data;
+        sm::CategoryDef vegetable;
+        vegetable.id = "vegetable";
+        sm::SupplierDef fresh;
+        fresh.id = "s01";
+        sm::ProductDef cabbage;
+        cabbage.id = "u_001";
+        cabbage.category = "vegetable";
+        cabbage.supplier = "s01";
+        cabbage.basePrice = 158;
+        sm::ProductDef sameCabbage = cabbage;   // the same id again
+        sm::ProductDef nori = cabbage;
+        nori.id = "u_002";
+        nori.category = "seaweed";              // a category that does not exist
+        sm::EffectDef odd;
+        odd.id = "eff_odd";
+        odd.target = "utility";
+        odd.form = "cubic";                     // not one of the four forms
+        data.categories.push_back(vegetable);
+        data.suppliers.push_back(fresh);
+        data.products.push_back(cabbage);
+        data.products.push_back(sameCabbage);
+        data.products.push_back(nori);
+        data.effects.push_back(odd);
+
+        const std::vector<std::string> problems = sm::validateGameData(data);
+
+        REQUIRE(problems.size() == 3);
+        CHECK(lists(problems, "products: duplicate id \"u_001\""));
+        CHECK(lists(problems, "product \"u_002\": unknown category \"seaweed\""));
+        CHECK(lists(problems, "effect \"eff_odd\": unknown form \"cubic\""));
+    }
+}

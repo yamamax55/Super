@@ -1,0 +1,385 @@
+#include "core/game_data.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "core/rng.h"
+#include "vendor/json.hpp"
+
+namespace sm {
+namespace {
+
+using nlohmann::json;
+
+// The files of the game data, in name order (the fingerprint follows this order).
+constexpr const char* const kFiles[] = {"calendar.json", "effects.json", "products.json", "store.json", "town.json"};
+constexpr const char* const kTargets[] = {"category_rate", "reputation_delta", "store_attraction", "utility", "visit_rate"};
+constexpr const char* const kForms[] = {"linear", "log", "saturate", "threshold"};
+
+std::string hex16(std::uint64_t value) {
+    static const char* const digits = "0123456789abcdef";
+    std::string out(16, '0');
+    for (std::size_t i = out.size(); i-- > 0;) {
+        out[i] = digits[static_cast<std::size_t>(value & 0xFu)];
+        value >>= 4;
+    }
+    return out;
+}
+
+// The bytes of the file. False when it cannot be read.
+bool readText(const std::string& path, std::string& out) {
+    // u8path: the path is UTF-8. The narrow API of Windows would take it in the ANSI code page and miss a Japanese folder name.
+    std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+    if (!in) return false;
+    std::ostringstream buffer;
+    buffer << in.rdbuf();
+    out = buffer.str();
+    return true;
+}
+
+// CRLF becomes LF. A lone CR stays.
+std::string toLf(std::string_view bytes) {
+    std::string out;
+    out.reserve(bytes.size());
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        if (bytes[i] == '\r' && i + 1 < bytes.size() && bytes[i + 1] == '\n') continue;
+        out.push_back(bytes[i]);
+    }
+    return out;
+}
+
+[[noreturn]] void fail(const std::string& message) { throw std::runtime_error(message); }
+
+// Places in a file for the messages, like "segments[2].baseVisit[1]".
+std::string fieldAt(const std::string& place, const std::string& key) { return place + "." + key; }
+std::string itemAt(const std::string& place, std::size_t index) { return place + "[" + std::to_string(index) + "]"; }
+std::string quoted(const std::string& value) { return "\"" + value + "\""; }
+
+// One value of another type than expected is an error naming its place.
+std::string asText(const json& value, const std::string& place) {
+    if (!value.is_string()) fail(place + " is not a string");
+    return value.get<std::string>();
+}
+double asNumber(const json& value, const std::string& place) {
+    if (!value.is_number()) fail(place + " is not a number");
+    return value.get<double>();
+}
+std::int64_t asInteger(const json& value, const std::string& place) {
+    if (!value.is_number_integer()) fail(place + " is not an integer");
+    return value.get<std::int64_t>();
+}
+bool asFlag(const json& value, const std::string& place) {
+    if (!value.is_boolean()) fail(place + " is not a boolean");
+    return value.get<bool>();
+}
+std::vector<std::string> asTexts(const json& value, const std::string& place) {
+    if (!value.is_array()) fail(place + " is not an array");
+    std::vector<std::string> items;
+    for (std::size_t i = 0; i < value.size(); ++i) items.push_back(asText(value.at(i), itemAt(place, i)));
+    return items;
+}
+std::map<std::string, double> asNumbers(const json& value, const std::string& place) {
+    if (!value.is_object()) fail(place + " is not an object");
+    std::map<std::string, double> items;
+    for (json::const_iterator it = value.begin(); it != value.end(); ++it) {
+        items.emplace(it.key(), asNumber(it.value(), fieldAt(place, it.key())));
+    }
+    return items;
+}
+
+// Members of an object. A missing member is an error naming its place.
+const json& field(const json& object, const char* key, const std::string& place) {
+    if (!object.is_object()) fail(place + " is not an object");
+    const json::const_iterator it = object.find(key);
+    if (it == object.end()) fail(fieldAt(place, key) + " is missing");
+    return *it;
+}
+// Null when the member is absent (for the members with a default).
+const json* opt(const json& object, const char* key) {
+    const json::const_iterator it = object.find(key);
+    return it == object.end() ? nullptr : &*it;
+}
+std::string getText(const json& object, const char* key, const std::string& place) {
+    return asText(field(object, key, place), fieldAt(place, key));
+}
+double getNumber(const json& object, const char* key, const std::string& place) {
+    return asNumber(field(object, key, place), fieldAt(place, key));
+}
+std::int64_t getInteger(const json& object, const char* key, const std::string& place) {
+    return asInteger(field(object, key, place), fieldAt(place, key));
+}
+double getNumberOr(const json& object, const char* key, double fallback, const std::string& place) {
+    const json* value = opt(object, key);
+    return value == nullptr ? fallback : asNumber(*value, fieldAt(place, key));
+}
+const json& getTable(const json& doc, const char* key, const char* file) {
+    const std::string place(file);
+    const json& value = field(doc, key, place);
+    if (!value.is_array()) fail(place + "." + key + " is not an array");
+    return value;
+}
+
+template <class Row>
+void sortById(std::vector<Row>& rows) {
+    std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.id < b.id; });
+}
+
+// Each reader stores nothing unless the whole file was read.
+void readCatalog(const json& doc, GameData& data) {
+    GameData part;
+    const json& categories = getTable(doc, "categories", "products.json");
+    for (std::size_t i = 0; i < categories.size(); ++i) {
+        const json& row = categories.at(i);
+        const std::string place = itemAt("categories", i);
+        part.categories.push_back(
+            CategoryDef{getText(row, "id", place), getText(row, "label", place), getNumber(row, "u0", place)});
+    }
+    const json& suppliers = getTable(doc, "suppliers", "products.json");
+    for (std::size_t i = 0; i < suppliers.size(); ++i) {
+        const json& row = suppliers.at(i);
+        const std::string place = itemAt("suppliers", i);
+        SupplierDef supplier;
+        supplier.id = getText(row, "id", place);
+        supplier.label = getText(row, "label", place);
+        supplier.leadDays = static_cast<int>(getInteger(row, "leadDays", place));
+        supplier.minQty = static_cast<int>(getInteger(row, "minQty", place));
+        part.suppliers.push_back(std::move(supplier));
+    }
+    const json& products = getTable(doc, "products", "products.json");
+    for (std::size_t i = 0; i < products.size(); ++i) {
+        const json& row = products.at(i);
+        const std::string place = itemAt("products", i);
+        ProductDef product;
+        product.id = getText(row, "id", place);
+        product.jan = getText(row, "jan", place);
+        product.name = getText(row, "name", place);
+        product.maker = getText(row, "maker", place);
+        product.size = getText(row, "size", place);
+        product.category = getText(row, "category", place);
+        product.basePrice = getInteger(row, "basePrice", place);
+        product.costRate = getNumber(row, "costRate", place);
+        product.shelfLifeDays = static_cast<int>(getInteger(row, "shelfLifeDays", place));
+        product.supplier = getText(row, "supplier", place);
+        product.unitsPerBuyer = getNumber(row, "unitsPerBuyer", place);
+        product.baseUtility = getNumber(row, "baseUtility", place);
+        part.products.push_back(std::move(product));
+    }
+    sortById(part.categories);
+    sortById(part.suppliers);
+    sortById(part.products);
+    data.categories = std::move(part.categories);
+    data.suppliers = std::move(part.suppliers);
+    data.products = std::move(part.products);
+}
+
+void readStore(const json& doc, GameData& data) {
+    const std::string place = "store";
+    StoreDef store;
+    store.startCash = getInteger(doc, "startCash", place);
+    store.rentPerMonth = getInteger(doc, "rentPerMonth", place);
+    store.utilitiesPerHour = getInteger(doc, "utilitiesPerHour", place);
+    store.laborPerHour = getInteger(doc, "laborPerHour", place);
+    store.openMinute = static_cast<int>(getInteger(doc, "openMinute", place));
+    store.closeMinute = static_cast<int>(getInteger(doc, "closeMinute", place));
+    store.baseAttraction = getNumber(doc, "baseAttraction", place);
+    store.outsideAttraction = getNumber(doc, "outsideAttraction", place);
+    store.startReputation = static_cast<int>(getInteger(doc, "startReputation", place));
+    store.minPriceRatio = getNumber(doc, "minPriceRatio", place);
+    store.maxPriceRatio = getNumber(doc, "maxPriceRatio", place);
+    data.store = store;
+}
+
+void readTown(const json& doc, GameData& data) {
+    std::vector<SegmentDef> segments;
+    const json& segmentRows = getTable(doc, "segments", "town.json");
+    for (std::size_t i = 0; i < segmentRows.size(); ++i) {
+        const json& row = segmentRows.at(i);
+        const std::string place = itemAt("segments", i);
+        SegmentDef segment;
+        segment.id = getText(row, "id", place);
+        segment.label = getText(row, "label", place);
+        segment.priceSens = getNumber(row, "priceSens", place);
+        const std::string visitPlace = fieldAt(place, "baseVisit");
+        const json& visit = field(row, "baseVisit", place);
+        if (!visit.is_array() || visit.size() != 3) fail(visitPlace + " is not an array of 3 numbers");
+        for (std::size_t band = 0; band < 3; ++band) segment.baseVisit[band] = asNumber(visit.at(band), itemAt(visitPlace, band));
+        segment.baseCategory = asNumbers(field(row, "baseCategory", place), fieldAt(place, "baseCategory"));
+        segments.push_back(std::move(segment));
+    }
+    std::vector<DistrictDef> districts;
+    const json& districtRows = getTable(doc, "districts", "town.json");
+    for (std::size_t i = 0; i < districtRows.size(); ++i) {
+        const json& row = districtRows.at(i);
+        const std::string place = itemAt("districts", i);
+        DistrictDef district;
+        district.id = getText(row, "id", place);
+        district.label = getText(row, "label", place);
+        district.households = asNumbers(field(row, "households", place), fieldAt(place, "households"));
+        districts.push_back(std::move(district));
+    }
+    sortById(segments);
+    sortById(districts);
+    data.segments = std::move(segments);
+    data.districts = std::move(districts);
+}
+
+void readEffects(const json& doc, GameData& data) {
+    std::vector<EffectDef> effects;
+    const json& effectRows = getTable(doc, "effects", "effects.json");
+    for (std::size_t i = 0; i < effectRows.size(); ++i) {
+        const json& row = effectRows.at(i);
+        const std::string place = itemAt("effects", i);
+        EffectDef effect;
+        effect.id = getText(row, "id", place);
+        effect.target = getText(row, "target", place);
+        effect.source = getText(row, "source", place);
+        effect.form = getText(row, "form", place);
+        effect.label = getText(row, "label", place);
+        if (const json* scope = opt(row, "scopeSegments")) effect.scopeSegments = asTexts(*scope, fieldAt(place, "scopeSegments"));
+        if (const json* scope = opt(row, "scopeCategories")) {
+            effect.scopeCategories = asTexts(*scope, fieldAt(place, "scopeCategories"));
+        }
+        if (const json* scope = opt(row, "scopeBands")) effect.scopeBands = asTexts(*scope, fieldAt(place, "scopeBands"));
+        effect.priorMean = getNumber(row, "priorMean", place);
+        effect.priorSd = getNumber(row, "priorSd", place);
+        effect.ref = getNumberOr(row, "ref", 1.0, place);
+        effect.scale = getNumberOr(row, "scale", 1.0, place);
+        effect.line = getNumberOr(row, "line", 0.0, place);
+        if (const json* observable = opt(row, "observable")) effect.observable = asFlag(*observable, fieldAt(place, "observable"));
+        effects.push_back(std::move(effect));
+    }
+    sortById(effects);
+    data.effects = std::move(effects);
+}
+
+void readCalendar(const json& doc, GameData& data) {
+    const std::string place = "calendar";
+    const std::string startPlace = fieldAt(place, "start");
+    const json& start = field(doc, "start", place);
+    Calendar calendar;
+    calendar.start.year = static_cast<int>(getInteger(start, "year", startPlace));
+    calendar.start.month = static_cast<int>(getInteger(start, "month", startPlace));
+    calendar.start.day = static_cast<int>(getInteger(start, "day", startPlace));
+    calendar.paydayOfMonth = static_cast<int>(getInteger(doc, "paydayOfMonth", place));
+    data.calendar = calendar;
+}
+
+// Ids must be unique inside a table.
+template <class Row>
+void checkIds(const char* table, const std::vector<Row>& rows, std::vector<std::string>& problems) {
+    std::set<std::string> ids;
+    for (const Row& row : rows) {
+        if (!ids.insert(row.id).second) problems.push_back(std::string(table) + ": duplicate id " + quoted(row.id));
+    }
+}
+
+template <std::size_t N>
+bool oneOf(const char* const (&names)[N], const std::string& name) {
+    for (const char* candidate : names) {
+        if (name == candidate) return true;
+    }
+    return false;
+}
+
+// The value in a message, like "(0)".
+std::string counted(int value) { return "(" + std::to_string(value) + ")"; }
+std::string counted(std::int64_t value) { return "(" + std::to_string(value) + ")"; }
+std::string counted(double value) { return "(" + std::to_string(value) + ")"; }
+
+std::vector<std::string> collectProblems(const GameData& data) {
+    std::vector<std::string> problems;
+    std::set<std::string> categoryIds, supplierIds;   // what the products may refer to
+    for (const CategoryDef& category : data.categories) categoryIds.insert(category.id);
+    for (const SupplierDef& supplier : data.suppliers) supplierIds.insert(supplier.id);
+    checkIds("categories", data.categories, problems);
+    checkIds("suppliers", data.suppliers, problems);
+    checkIds("products", data.products, problems);
+    for (const ProductDef& product : data.products) {
+        const std::string place = "product " + quoted(product.id);
+        if (categoryIds.count(product.category) == 0) problems.push_back(place + ": unknown category " + quoted(product.category));
+        if (supplierIds.count(product.supplier) == 0) problems.push_back(place + ": unknown supplier " + quoted(product.supplier));
+        if (product.basePrice <= 0) problems.push_back(place + ": basePrice must be above 0 " + counted(product.basePrice));
+        if (!(product.costRate >= 0.0 && product.costRate <= 1.0)) {
+            problems.push_back(place + ": costRate must be within 0..1 " + counted(product.costRate));
+        }
+        if (product.shelfLifeDays < 0) problems.push_back(place + ": shelfLifeDays must be 0 or more " + counted(product.shelfLifeDays));
+    }
+    checkIds("segments", data.segments, problems);
+    checkIds("districts", data.districts, problems);
+    for (const DistrictDef& district : data.districts) {
+        for (const auto& [segment, households] : district.households) {
+            if (!(households >= 0.0)) {
+                problems.push_back("district " + quoted(district.id) + ": households of " + quoted(segment) + " must be 0 or more "
+                                   + counted(households));
+            }
+        }
+    }
+    for (const EffectDef& effect : data.effects) {
+        const std::string place = "effect " + quoted(effect.id);
+        if (!oneOf(kTargets, effect.target)) problems.push_back(place + ": unknown target " + quoted(effect.target));
+        if (!oneOf(kForms, effect.form)) problems.push_back(place + ": unknown form " + quoted(effect.form));
+        if (!(effect.priorSd >= 0.0)) problems.push_back(place + ": priorSd must be 0 or more " + counted(effect.priorSd));
+        if (effect.form == "saturate" && !(effect.scale > 0.0)) {
+            problems.push_back(place + ": the form saturate needs scale above 0 " + counted(effect.scale));
+        }
+    }
+    checkIds("effects", data.effects, problems);
+    return problems;
+}
+
+}  // namespace
+
+std::vector<std::string> validateGameData(const GameData& data) { return collectProblems(data); }
+
+DataResult loadGameData(const std::string& dir) {
+    DataResult result;
+    std::vector<std::string>& problems = result.problems;
+
+    // The text of each file with LF line ends. A file that cannot be read is a problem; the others are still read and checked.
+    const std::string base = dir.empty() || dir.back() == '/' || dir.back() == '\\' ? dir : dir + "/";
+    std::map<std::string, std::string> texts;
+    for (const char* name : kFiles) {
+        std::string bytes;
+        if (!readText(base + name, bytes)) {
+            problems.push_back(base + name + ": cannot be read");   // the path as tried, so that a wrong folder is visible
+            continue;
+        }
+        texts.emplace(name, toLf(bytes));
+    }
+    if (texts.size() == sizeof(kFiles) / sizeof(kFiles[0])) {
+        std::uint64_t hash = 1469598103934665603ull;   // the texts follow in name order (the map's order)
+        for (const auto& file : texts) hash = fnv1a64(file.second, hash);
+        result.data.rulesFingerprint = hex16(hash);
+    }
+
+    // A file with broken JSON or a member of the wrong type gives one problem (its first error); its tables stay empty.
+    const auto load = [&texts, &problems, &result](const char* name, void (*read)(const json&, GameData&)) {
+        const auto text = texts.find(name);
+        if (text == texts.end()) return;
+        try {
+            read(json::parse(text->second), result.data);
+        } catch (const std::exception& e) {
+            problems.push_back(std::string(name) + ": " + e.what());
+        }
+    };
+    load("products.json", readCatalog);
+    load("store.json", readStore);
+    load("town.json", readTown);
+    load("effects.json", readEffects);
+    load("calendar.json", readCalendar);
+
+    for (const std::string& problem : collectProblems(result.data)) problems.push_back(problem);
+    return result;
+}
+
+}  // namespace sm
