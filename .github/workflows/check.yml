@@ -82,7 +82,9 @@ jobs:
         run: |
           $pub = Join-Path $env:RUNNER_TEMP 'previews'
           New-Item -ItemType Directory -Force $pub | Out-Null
-          Get-ChildItem work/preview -Recurse -Filter *.png -ErrorAction SilentlyContinue | Copy-Item -Destination $pub
+          $pngs = @(Get-ChildItem work/preview -Recurse -Filter *.png -ErrorAction SilentlyContinue)
+          if ($pngs.Count -eq 0) { Write-Output 'No PNG: the ci-previews branch is left as it was.'; exit 0 }
+          $pngs | Copy-Item -Destination $pub
           Set-Content (Join-Path $pub 'SOURCE.txt') "sha=${{ github.sha }} run=${{ github.run_id }}"
           Set-Location $pub
           git init -q -b ci-previews
