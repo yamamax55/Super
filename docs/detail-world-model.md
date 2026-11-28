@@ -1,4 +1,4 @@
-# Super 詳細設計書：世界モデルと店の運営 v0.1
+# Super 詳細設計書：世界モデルと店の運営 v0.2
 
 - 作成：2026-11-28。元：[基本設計](basic-design.md) B02・B04・B05・B06・B09・B10（M1 の分）。
 - 対象：真の世界（`src/world/`）と、式だけを持つ層（`src/model/`）。観測と因果の道具は [detail-observation-belief.md](detail-observation-belief.md)、保存とデータの形は [detail-save-data.md](detail-save-data.md)。
@@ -10,7 +10,8 @@
 |---|---|---|
 | `model/` | 式だけの純粋な関数（効果の評価・来店・買い物・待ち・評判の動き）。係数は引数 `const Coefs&` で受ける。状態を持たない | `core/`・`ontology/` |
 | `world/` | 本当の係数 `TrueParams`（隠す）、隠れた原因、`WorldState`（店・在庫・暦・評判）、1区間の進行 `advanceTick` | `model/`・`core/`・`ontology/`・`books/` |
-| `observe/` | `ObsLog`（観測の記録） | `world/` の公開の見出し（`world/public.h`）だけ |
+| `observe/` | `ObsLog`（観測の記録） | `world/` の公開の見出し（`world/public.h`）と、作りの関数 `observe/record.cpp` だけが `world/state.h` |
+| `sim/` | 進行のまとめ役（`advance`・区間の処理の順・命令の受付・知らせ）。`world/` の区間の処理を呼び、続けて観測の記録・実験の集計を呼ぶ | `world/`・`observe/`・`belief/`・`books/`（構成の詳細設計 §0 の UD-24） |
 | `belief/` | 仮説の図・なぜ・もし・実験 | `model/`・`observe/`・`world/public.h` |
 
 - `world/public.h` は、プレイヤーに見える店の状態（在庫・値札・品揃え・人の配置・発注・チラシ・暦・資金・評判の**表示値**）と、効果の表の**構造**（ID・的・原因・形・`prior`・見える／隠れる）だけを出す。`TrueParams` と隠れた原因の値は `world/true_params.h` にあり、`world/` と `observe/` の作りの関数（`observe/record.cpp`）以外は include しない（`scripts/check_layers.py` で検める）。
@@ -26,7 +27,7 @@
 
 ### 2.2 進める操作
 
-`advance(WorldState&, AdvanceMode)`：`OneDay`（次の朝まで）・`ToWeekEnd`（次の日曜の閉店の後の朝まで）・`ToNextNotice`（止まる知らせが出た朝まで。最大 31 日で止める）。どれも内部では `advanceTick` を1回ずつ呼ぶ。止まる条件（基本設計 B02.2）は閉店の区間の終わりに判定し、成立したら次の朝で止める。
+`sim::advance(Game&, AdvanceMode)`（`Game` は `WorldState`・`ObsLog`・`Beliefs`・帳簿をまとめたもの）：`OneDay`（次の朝まで）・`ToWeekEnd`（次の日曜の閉店の後の朝まで）・`ToNextNotice`（止まる知らせが出た朝まで。最大 31 日で止める）。どれも内部では `advanceTick` を1回ずつ呼ぶ。止まる条件（基本設計 B02.2）は閉店の区間の終わりに判定し、成立したら次の朝で止める。
 
 ### 2.3 区間ごとの処理（固定の順）
 
@@ -39,10 +40,10 @@
 | 営業 | 1〜3 | 時間帯 0・1・2 の順に：来店（§4.1）→ 買い物と在庫の減り（§4.2〜4.5、カテゴリの ID の順、その中の商品の ID の順）→ レジの待ち（§5.3） | `runBand` |
 | 閉店 | 1 | 見切り（§5.4） | `runMarkdown` |
 | | 2 | 評判と遅れて効く量の更新（§4.6） | `updateLagged` |
-| | 3 | 観測の記録（`observe/`） | `recordObservations` |
+| | 3 | 観測の記録（`sim/` が `observe/record` を呼ぶ。`world/` は呼ばない） | `observe::record` |
 | | 4 | 帳簿（§6） | `postBooks` |
-| | 5 | 実験の日の集計（`belief/` の実験は観測から集計する） | `tallyExperiments` |
-| | 6 | 止まる条件・知らせ | `raiseNotices` |
+| | 5 | 実験の日の集計（`sim/` が `belief/` を呼ぶ。観測から集計する） | `belief::tallyExperiments` |
+| | 6 | 止まる条件・知らせ（`sim/` の知らせの台帳） | `sim::raiseNotices` |
 | | 7 | 自動保存（呼び出し側。`world/` の外） | — |
 
 ## 3 効果の表（B04）
@@ -265,3 +266,8 @@ sold[p,b] = min(want[p,b], stock[p])
 | W1 | 客層ごとの値段の敏感さ `priceSens[s]` を隠れた係数にするか | M1 はデータの固定値、M2 で隠す |
 | W2 | 来店の人数を客層×地区×時間帯で引くと 72 回の引き。地区を合わせて引くか | 72 回のまま（性能は十分） |
 | W3 | 借入の条件（M1 は1回だけ） | M3 で銀行の規則を作る |
+
+## 更新履歴
+
+- v0.1（2026-11-28）：作成。
+- v0.2（2026-11-28）：進行のまとめ役の層 `sim/` を足した（構成の詳細設計 §0 の UD-24）。`world/` は観測の記録・実験の集計を呼ばない。

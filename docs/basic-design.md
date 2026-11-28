@@ -1,10 +1,10 @@
-# Super 基本設計書 v0.4
+# Super 基本設計書 v0.5
 
 - 作成：2026-11-28。ユーザーの指示「基本設計を作成して」。
 - 元にした要件：[要件定義書 v0.2](requirements.md)。資産の一覧：[g4exlike から使う資産](g4exlike-reuse.md)。
 - Gemini の相談と「前提を壊す3つの問い」は、ユーザーの指示「Gemini相談は今はなしで」で行っていない（相談するときは、この文書を元に聞く）。
 - 対象：M0〜M3 を詳しく、M4（多店舗）と M5（仕上げ）は B16b に方針だけ書く。
-- 番号 B01〜B17 を節の ID にする。詳細設計書：[世界モデルと店の運営](detail-world-model.md)（B02・B04〜B06・B09・B10）、[観測と因果推論の道具](detail-observation-belief.md)（B07・B08）、[オントロジー・データ・保存](detail-save-data.md)（B03・B11・B13）、画面 `detail-ui.md`（B12、作成中）、構成・試験・M0 の手順 `detail-build-test.md`（B14〜B16、作成中）。
+- 番号 B01〜B17 を節の ID にする。詳細設計書：[世界モデルと店の運営](detail-world-model.md)（B02・B04〜B06・B09・B10）、[観測と因果推論の道具](detail-observation-belief.md)（B07・B08）、[オントロジー・データ・保存](detail-save-data.md)（B03・B11・B13）、画面 `detail-ui.md`（B12、作成中）、[構成・試験・M0 の手順](detail-build-test.md)（B14〜B16）。
 - 数値はすべて仮の調整値。
 
 ## B01 全体像
@@ -302,6 +302,8 @@ src/            ゲーム（名前空間 sm）
   core/         rng（鍵つきの引き）・calendar・json の読み込み・保存の版の検査
   ontology/     ontology・ontology_data（g4exlike の ontology.* を写して表を替える）
   model/        式だけ（効果の評価・来店・買い物・待ち・評判）。係数を引数で受ける。状態を持たない
+  sim/          進行のまとめ役（区間の処理の順・命令の受付・知らせ）。world と observe と belief を順に呼ぶ。真の世界を外から進めるのはここだけ
+  headless/     N 日を回す（--headless）
   world/        effects（効果の評価）・demand（B05）・store_ops（B06）・inventory・day_runner（B02）・competitor
   observe/      observation（B07）
   belief/       belief_graph・why・whatif・experiment・regression
@@ -310,7 +312,7 @@ src/            ゲーム（名前空間 sm）
   vendor/       imgui・implot・directxtk・json.hpp（g4exlike と同じ版）
 tests/          *_tests.cpp・vendor/doctest・run.ps1
 tools/          実データの取り込み（Python）
-scripts/        build-app.ps1・run-preview.ps1・glm-worker.sh・check_docs.py ほか
+scripts/        run-preview.ps1・pch.ps1・check_layers.py・glm-worker.sh・check_docs.py ほか（本体のビルドは src/build-app.ps1）
 assets/         データ
 ```
 
@@ -367,3 +369,4 @@ assets/         データ
 - v0.2（2026-11-28）：GLM の照合（`tasks/basic-design/reports/glm-crosscheck-20261128.md`）の16件と参考の4件を直した：知らせ・営業の時間・カテゴリの値付け・仕入れ先の選択・`saturate` の形・苦情の観測・観測の購入の科目・資金の見込みの出し方（情報の壁）・隠れた原因の値の作り直し・暦と出来事の分担・出店と閉店・出典の頁・M1 の導き・M4/M5 の方針・60fps・呼び名。
 - v0.3（2026-11-28）：BD4 の決定と、商品・競合の案のファイル（B13・B17）。
 - v0.4（2026-11-28）：詳細設計で、式だけの層 `model/`（B01・B14）と的 `store_attraction`（B04.1）を足した。詳細設計書への案内。
+- v0.5（2026-11-28）：B14 に `sim/`・`headless/` を足し、`build-app.ps1` を `src/` に（構成の詳細設計 §0）。

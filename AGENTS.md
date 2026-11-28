@@ -16,7 +16,7 @@
 - g4exlike の資産は「写す」（要件 D2）。写したファイルは `docs/g4exlike-reuse.md` に取り込み元の版と変えた点を書く。g4exlike と共通の部分を切り出さない。
 - 素材：Web の無料の素材は CC0・パブリックドメイン・CC BY だけを取る。取る前に、用途・名前・取得元・ライセンス・大きさの一覧をユーザーに示し、チャットで認められたものだけを取る。来歴は素材の記録（`asset-manifest.json`）に書く。実データ（統計・気象）の出典は `assets/data-sources.json` に書く。
 - ソース：`src/`（構成は基本設計 B14。画面は `*_view.cpp`、窓に渡す一覧とロジックはそれ以外）。データ：`assets/*.json`。テスト：`tests/*_tests.cpp`。実データの取り込みの道具：`tools/`（Python。ゲームには入れない）。
-- **情報の壁**（基本設計 B01.1。最上位の規則）：真の世界（`src/world/`）の隠れた係数・隠れた原因の値は、観測（②）・仮説（③、`src/belief/`）・画面の一覧に渡さない。`belief/` と `ui/` から `world/` の内部を include しない。
+- **情報の壁**（基本設計 B01.1。最上位の規則）：真の世界（`src/world/`）の隠れた係数・隠れた原因の値は、観測（②）・仮説（③、`src/belief/`）・画面の一覧に渡さない。`belief/` と `ui/` から `world/` の内部を include しない。真の世界を外から進めるのは `src/sim/` だけ（構成の詳細設計 §0）。
 - 検証は GitHub Actions（`.github/workflows/check.yml`）で行う（2026-11-28 のユーザーの指示「Git hub actionを使って」。g4exlike はやめたが Super は使う）。Windows でしか動かないビルド・テスト・preview は Actions の `windows-latest` で回す。
 - 設計書・README・コミット本文以外のユーザー向け文書は日本語。コミットの件名は英語の命令形（例：`Add the effect table loader`）。
 
@@ -25,7 +25,7 @@
 | 目的 | どこで | コマンド | 備考 |
 |---|---|---|---|
 | 文書の検査 | ローカル（Linux）と Actions | `python3 scripts/check_docs.py` | 制御文字・単独の CR・壊れた相対リンク |
-| ロジックの構文の確認 | ローカル（Linux） | `g++ -std=c++17 -fsyntax-only -Isrc <ファイル>` | Windows に依らないロジック（`core`・`ontology`・`world`・`observe`・`belief`・`books`）だけ |
+| ロジックの構文の確認 | ローカル（Linux） | `g++ -std=c++17 -fsyntax-only -Isrc <ファイル>` | Windows に依らないロジック（`core`・`ontology`・`model`・`world`・`observe`・`belief`・`books`・`sim`）だけ |
 | GLM の作業員 | ローカル（Linux） | `scripts/glm-worker.sh <task-id> [--read-only]` | §8 |
 | 本体のビルド | Actions（Windows） | `src/build-app.ps1` | M0 で g4exlike から写す。`/utf-8`・`/MT`・`/WX`、通れば警告0 |
 | ロジックのテスト | Actions（Windows） | `tests/run.ps1`（`-Filter` で一部） | M0 で写す |
@@ -37,7 +37,7 @@
 - 版の予約（保存の版・規則の版）は、リポジトリの中の台帳（`docs/versions.md`。M1 で作る）に、PR を出す前に行を足して取る。
 - **文字コード**：日本語の文字列を含むソースは UTF-8 **BOM 付き**。スクリプトで書き換えるときは BOM の有無を保つ。全部を `/utf-8` でコンパイルし、ImGui に渡す文字列は UTF-8。
 - 文書を書き換えた後は、制御文字（改行・タブ以外）が残っていないことを `check_docs.py` で確かめる。
-- 新しいロジックの `.cpp` は `tests/run.ps1` の一覧に登録する（`build-app.ps1` はその一覧を読む）。描画だけのファイル（`*_view.cpp`・`src/platform/`）と vendor は `build-app.ps1` にだけ登録する。
+- 新しいロジックの `.cpp` は `tests/run.ps1` の一覧に登録する（`build-app.ps1` はその一覧を読む）。描画だけのファイル（`*_view.cpp`・`src/platform/`）と vendor は `build-app.ps1` にだけ登録する。例外：`src/platform/` の `ui_layout_check`・`crash_log`・`asset_manifest` は描画に依らないので `tests/run.ps1` にも登録する（構成の詳細設計 §0 の UD-03）。
 - 新しいテスト関数は `TEST_CASE("関数名")` で登録する。各テストケースは単独でも合格すること（実行順に依存しない）。
 - 新しい窓の題は `"題###不変の ID"`。窓の配置は `imgui.ini`（利用者の設定のフォルダー）にだけ残し、保存に入れない。
 - 試しの切り替え UI は `--mock-ui` の起動でだけ出す。
