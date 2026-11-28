@@ -99,12 +99,18 @@ TEST_CASE("testOrderValidation") {
     CHECK(placeOrder(*g, p.id, s->minQty * 1000000).error == CommandError::NoMoney);
     // The cash exactly enough (review P2): spend down to one more order of exactly the rest, then one unit more is refused.
     {
+        // Spend all but the last whole order, so the cash left is at least one order and less than two: the last order is
+        // accepted and the next one is refused. (The expected value is computed before the call: C++ does not order the
+        // operands of ==, and MSVC evaluated the cash after the order.)
         auto h = newGame(data, 3);
-        const Yen unit = (p.basePrice * 0 + static_cast<Yen>(std::llround(p.basePrice * p.costRate))) * s->minQty;
-        const Yen cash = visibleStore(*h).cash;
-        const int orders = static_cast<int>(cash / unit);
-        if (orders > 1) CHECK(placeOrder(*h, p.id, s->minQty * (orders - 1)).accepted);
-        CHECK(placeOrder(*h, p.id, s->minQty).accepted == (visibleStore(*h).cash >= unit));
+        const Yen unit = static_cast<Yen>(std::llround(p.basePrice * p.costRate)) * s->minQty;
+        const int orders = static_cast<int>(visibleStore(*h).cash / unit);
+        REQUIRE(orders >= 2);
+        CHECK(placeOrder(*h, p.id, s->minQty * (orders - 1)).accepted);
+        const Yen left = visibleStore(*h).cash;
+        REQUIRE(left >= unit);
+        REQUIRE(left < 2 * unit);
+        CHECK(placeOrder(*h, p.id, s->minQty).accepted);
         CHECK(placeOrder(*h, p.id, s->minQty).error == CommandError::NoMoney);
     }
     // Made in the store (lead 0): on the shelf at once.
