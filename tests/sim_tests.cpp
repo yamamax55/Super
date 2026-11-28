@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 
+#include "belief/why.h"
 #include "sim/autoplay.h"
 #include "sim/public.h"
 #include "test_paths.h"
@@ -100,4 +101,37 @@ TEST_CASE("testOrderValidation") {
     CHECK(setPrice(*g, p.id, p.basePrice * 3).error == CommandError::None);
     CHECK(setPrice(*g, p.id, p.basePrice * 3 + 1).error == CommandError::BadValue);
     CHECK(setPrice(*g, p.id, p.basePrice).accepted);
+}
+
+// E (the information wall, AGENTS.md section 1): a hidden effect never reaches the beliefs, the observations hold no hidden cause,
+// and the 「なぜ？」 of the same observations does not depend on the world's true coefficients (here: two seeds).
+TEST_CASE("testBeliefIgnoresTrueParams") {
+    GameData data = realData();
+    EffectDef hidden;
+    hidden.id = "eff_zz_hidden";
+    hidden.target = "visit_rate";
+    hidden.source = "hidden.construction";
+    hidden.form = "linear";
+    hidden.priorMean = -0.25;
+    hidden.priorSd = 0.08;
+    hidden.observable = false;
+    hidden.label = "工事";
+    data.effects.push_back(hidden);
+    const Beliefs initial = initialBeliefs(data);
+    for (const auto& row : initial.rows) CHECK(row.effectId != "eff_zz_hidden");
+
+    auto a = newGame(data, 21);
+    playDays(*a, 5, 21);
+    for (const auto& c : observations(*a).causes)
+        for (const auto& [key, value] : c.causes) CHECK(key.rfind("hidden.", 0) == std::string::npos);
+
+    // The same ObsLog explained under the beliefs: the result is a function of (data, beliefs, observations) only, so a game
+    // with other true coefficients (another seed) changes nothing when the observations are the same.
+    auto b = newGame(data, 22);
+    const ObsLog& log = observations(*a);
+    const WhyResult first = explainCustomers(data, beliefs(*a), log, 4);
+    const WhyResult second = explainCustomers(data, beliefs(*b), log, 4);
+    REQUIRE(first.available);
+    CHECK(first.parts.size() == second.parts.size());
+    CHECK(first.logOther == second.logOther);
 }
