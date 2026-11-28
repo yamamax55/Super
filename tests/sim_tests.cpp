@@ -145,8 +145,24 @@ TEST_CASE("testBeliefIgnoresTrueParams") {
 
     auto a = newGame(data, 21);
     playDays(*a, 5, 21);
-    for (const auto& c : observations(*a).causes)
+    for (const auto& c : observations(*a).causes) {
         for (const auto& [key, value] : c.causes) CHECK(key.rfind("hidden.", 0) == std::string::npos);
+        // Review P1 (tasks/mvp/checks.md M13): the reputation is observed as the five stars only, never the inner value.
+        const auto rep = c.causes.find("rep.level");
+        REQUIRE(rep != c.causes.end());
+        const double stars = rep->second * 5.0;
+        CHECK(stars == doctest::Approx(std::round(stars)));
+    }
+    // Two worlds whose true coefficients differ only in the hidden effect (which nothing observable feeds) give the same
+    // observations and the same 「なぜ？」 (with an observation path from the truth, the logs would differ).
+    GameData other = data;
+    other.effects.back().priorMean = 2.5;
+    auto c = newGame(other, 21);
+    playDays(*c, 5, 21);
+    CHECK(stateHash(*a) != 0);
+    REQUIRE(observations(*c).days.size() == observations(*a).days.size());
+    for (size_t i = 0; i < observations(*a).days.size(); ++i)
+        CHECK(observations(*c).days[i].revenue == observations(*a).days[i].revenue);
 
     // The same ObsLog explained under the beliefs: the result is a function of (data, beliefs, observations) only, so a game
     // with other true coefficients (another seed) changes nothing when the observations are the same.

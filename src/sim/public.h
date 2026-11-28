@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // The game as the screens see it (docs/detail-build-test.md section 0, UD-24; docs/detail-ui.md U0). ui/ includes this header,
 // never world/state.h: the Game is opaque here.
 #include <cstdint>
@@ -20,6 +20,8 @@ struct CommandReceipt { bool accepted = false; CommandError error = CommandError
 struct Notice { int day = 0; std::string text; bool stop = false; };   // UTF-8
 
 GamePtr newGame(const GameData& data, std::uint64_t seed);
+// A new game whose world seed comes from the clock: the screens never hold the world's seed (docs/detail-world-model.md 3.5).
+GamePtr newGameFromClock(const GameData& data);
 // Saves to file (write .tmp, then replace). False with a reason.
 bool saveGame(const Game& game, const std::string& file, std::string& error);
 // Loads a save made with the same data (rulesFingerprint) and save version; nullptr with a reason otherwise. The file is untouched.

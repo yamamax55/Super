@@ -1,4 +1,4 @@
-// The day's record (docs/detail-observation-belief.md sections 1 and 2.1): only what the store manager can know. The true
+﻿// The day's record (docs/detail-observation-belief.md sections 1 and 2.1): only what the store manager can know. The true
 // coefficients, the expected values, the visitors by segment and the lost demand never reach the ObsLog.
 #include "observe/record.h"
 
@@ -47,7 +47,12 @@ void recordDay(const GameData& data, const DayResult& result, const WorldState& 
             if (product.day == result.day && product.productId == discard.productId) product.discarded += discard.qty;
         }
     }
-    log.causes.push_back(DayCauses{result.day, result.causes});
+    // The information wall (review P1, tasks/mvp/checks.md M13): the store manager sees the reputation as five stars, never the
+    // inner 0..1000 value (with it the true coefficient of the reputation's move could be read back from two days).
+    Causes observed = result.causes;
+    const auto rep = observed.find("rep.level");
+    if (rep != observed.end()) rep->second = reputationShown(rep->second);
+    log.causes.push_back(DayCauses{result.day, observed});
 }
 
 }  // namespace sm

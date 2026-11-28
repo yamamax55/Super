@@ -3,6 +3,7 @@
 #include "sim/public.h"
 
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cstdio>
 #include <filesystem>
@@ -130,6 +131,11 @@ GamePtr newGame(const GameData& data, std::uint64_t seed) {
     return g;
 }
 
+GamePtr newGameFromClock(const GameData& data) {
+    const auto now = std::chrono::system_clock::now().time_since_epoch().count();
+    return newGame(data, fnv1a64(std::to_string(now)));
+}
+
 const GameData& gameData(const Game& g) { return g.data; }
 const ObsLog& observations(const Game& g) { return g.obs; }
 const Beliefs& beliefs(const Game& g) { return g.beliefs; }
@@ -212,7 +218,8 @@ bool saveGame(const Game& g, const std::string& file, std::string& error) {
     const std::filesystem::path path = std::filesystem::u8path(file);
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
-    const std::filesystem::path tmp = path.string() + ".tmp";
+    std::filesystem::path tmp = path;
+    tmp += ".tmp";
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         if (!out) { error = "保存のファイルを書けません"; return false; }
@@ -259,7 +266,14 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
             if (lot.qty < 0 || !data.product(lot.productId)) { error = "保存の在庫が正しくありません"; return nullptr; }
             g->world.lots.push_back(lot);
         }
-        for (const auto& o : j.at("orders")) g->world.orders.push_back(Order{o[0], o[1], o[2], o[3], o[4]});
+        for (const auto& o : j.at("orders")) {
+            Order order{o[0], o[1], o[2], o[3], o[4]};
+            if (order.qty <= 0 || !data.product(order.productId) || order.arriveDay < g->world.day) {
+                error = "保存の発注が正しくありません";
+                return nullptr;
+            }
+            g->world.orders.push_back(order);
+        }
         for (const auto& s : j.at("obs").at("days")) {
             DaySummary d;
             d.day = s[0]; d.rain = s[1]; d.maxTemp = s[2]; d.weekend = s[3]; d.payday = s[4];
@@ -274,6 +288,10 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         g->beliefs = initialBeliefs(data);
         const json& t = j.at("today");
         g->today.day = t.at("day");
+        if (g->today.day != g->world.day && !(g->world.gameOver && g->today.day == g->world.day - 1)) {
+            error = "保存の日付が正しくありません";
+            return nullptr;
+        }
         g->today.weather = weatherOfDay(data, g->seed, g->today.day);
         for (const auto& d : t.at("discards")) g->today.discards.push_back(Discard{d[0], d[1], d[2]});
         g->today.waste = t.at("waste");

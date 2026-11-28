@@ -19,7 +19,14 @@ RULES = [
     ("ontology", "belief/", set()), ("ontology", "world/", set()),
     ("core", "world/", set()), ("core", "belief/", set()), ("core", "model/", set()), ("core", "sim/", set()),
     ("ui", "sim/", {"sim/public.h", "sim/autoplay.h"}),
+    ("belief", "sim/", set()),
+    # The world's seed and the draws stay in world/ and sim/ (docs/detail-world-model.md 3.5): the screens do not draw.
+    ("ui", "core/rng.h", set()),
+    # observe/record.h reaches world/state.h and world/true_params.h through world/day.h: only sim/ may include it.
+    ("belief", "observe/record.h", set()), ("ui", "observe/record.h", set()),
 ]
+# Only these files of observe/ may read the true world's state (docs/detail-observation-belief.md section 1).
+OBSERVE_WORLD_READERS = {"observe/record.h", "observe/record.cpp"}
 WINDOWS = re.compile(r"^(windows|d3d11|dxgi|wrl/|imgui|implot|vendor/imgui|vendor/implot|vendor/directxtk)", re.I)
 inc = re.compile(r'^\s*#\s*include\s*([<"])([^">]+)[">]')
 problems, files = [], 0
@@ -35,7 +42,17 @@ for path in sorted(src.rglob("*")):
         m = inc.match(line)
         if not m:
             continue
+        # Relative paths are resolved against the including file's folder, then made relative to src/ ("../world/x.h").
         target = m.group(2)
+        if target.startswith("."):
+            resolved = (path.parent / target).resolve()
+            try:
+                target = resolved.relative_to(src.resolve()).as_posix()
+            except ValueError:
+                pass
+        rel = path.relative_to(src).as_posix()
+        if layer == "observe" and target.startswith("world/") and target != "world/public.h" and rel not in OBSERVE_WORLD_READERS:
+            problems.append(f"{path.relative_to(root)}:{n}: observe -> {target}: only observe/record.* may read the true world")
         for frm, prefix, allowed in RULES:
             if layer == frm and target.startswith(prefix) and target not in allowed:
                 problems.append(f"{path.relative_to(root)}:{n}: {layer} -> {target}: '{frm}/' must not include '{prefix}'")

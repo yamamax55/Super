@@ -370,7 +370,7 @@ private:
         float row = size.y * 0.56f;
         ImGui::SetCursorPos(ImVec2((size.x - w) * 0.5f, row));
         if (ImGui::Button("はじめる", ImVec2(w, buttonHeight))) {
-            startGame(newGame(data_, clockSeed()));
+            startGame(newGameFromClock(data_));
             if (!game_) titleMessage_ = "ゲームを始められませんでした。";
         }
         row += buttonHeight + 10.0f;
@@ -400,11 +400,6 @@ private:
         } else {
             titleMessage_ = "つづきからを読めませんでした。" + error;
         }
-    }
-
-    std::uint64_t clockSeed() const {
-        const std::chrono::steady_clock::duration now = std::chrono::steady_clock::now().time_since_epoch();
-        return static_cast<std::uint64_t>(now.count());
     }
 
     // The product that sold the most units on the latest recorded day and is on the shelf now (ties: the first in product id
