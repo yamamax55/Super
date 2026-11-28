@@ -1,4 +1,4 @@
-#include "sim/autoplay.h"
+﻿#include "sim/autoplay.h"
 
 #include <algorithm>
 
@@ -13,10 +13,12 @@ void autoMorning(Game& game, bool randomPrices, std::uint64_t seed) {
     const VisibleStore store = visibleStore(game);
     const ObsLog& log = observations(game);
     for (const auto& p : data.products) {
-        int recent = 0, n = 0;
-        for (auto it = log.products.rbegin(); it != log.products.rend() && n < 400; ++it, ++n)
-            if (it->productId == p.id && it->day >= store.day - 7) recent += it->sold[0] + it->sold[1] + it->sold[2];
-        const double perDay = std::max(3.0, recent / 7.0);
+        // The last 7 days' sales over the days on record (fewer than 7 at the start), at least 3 a day.
+        int recent = 0;
+        for (const auto& d : log.products)
+            if (d.productId == p.id && d.day >= store.day - 7) recent += d.sold[0] + d.sold[1] + d.sold[2];
+        const int daysOnRecord = std::min(7, static_cast<int>(log.days.size()));
+        const double perDay = std::max(3.0, daysOnRecord > 0 ? static_cast<double>(recent) / daysOnRecord : 3.0);
         int onOrder = 0;
         for (const auto& o : store.orders) if (o.productId == p.id) onOrder += o.qty;
         const SupplierDef* s = data.supplier(p.supplier);

@@ -50,10 +50,14 @@ int runHeadless(const std::vector<std::string>& args, std::string& report) {
         ++run;
         const DaySummary* s = observations(*game).summary(before);
         if (!s) { end = "violation"; violation = "no observation for the day"; break; }
+        // The state hash costs a whole save body, so only every 30 days and on the last day.
+        char hash[24] = "";
+        if (run % 30 == 0 || run == days || v.gameOver)
+            std::snprintf(hash, sizeof hash, "%016llx", static_cast<unsigned long long>(stateHash(*game)));
         char line[256];
-        std::snprintf(line, sizeof line, "%d,%d,%lld,%lld,%lld,%lld,%016llx\n", before, s->customers[0] + s->customers[1] + s->customers[2],
+        std::snprintf(line, sizeof line, "%d,%d,%lld,%lld,%lld,%lld,%s\n", before, s->customers[0] + s->customers[1] + s->customers[2],
                       static_cast<long long>(s->revenue), static_cast<long long>(s->grossMargin), static_cast<long long>(s->waste),
-                      static_cast<long long>(s->cashEnd), static_cast<unsigned long long>(stateHash(*game)));
+                      static_cast<long long>(s->cashEnd), hash);
         csv << line;
         for (const auto& [id, units] : v.stock) if (units < 0) { end = "violation"; violation = "negative stock: " + id; }
         if (!v.gameOver && v.cash < 0) { end = "violation"; violation = "negative cash without the end"; }

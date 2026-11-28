@@ -2,7 +2,7 @@
   "startCash": 3000000,
   "rentPerMonth": 900000,
   "utilitiesPerHour": 4000,
-  "laborPerHour": 12000,
+  "laborPerHour": 9000,
   "openMinute": 540,
   "closeMinute": 1260,
   "baseAttraction": 0.0,
