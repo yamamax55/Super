@@ -32,6 +32,8 @@ jobs:
   build-test:
     runs-on: windows-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Build the game
@@ -71,6 +73,24 @@ jobs:
           ./scripts/run-preview.ps1 -Name no-such-scene
           if ($LASTEXITCODE -ne 2) { $failed += "an unknown scene exited $LASTEXITCODE (expected 2)" }
           if ($failed.Count) { throw ($failed -join '; ') }
+          exit 0
+      # The commander looks at the PNGs (CLAUDE.md) but cannot download artifacts from the cloud session, so the latest
+      # PNGs are also put on the ci-previews branch (one commit, replaced each run) for `git fetch`.
+      - name: Publish the PNGs to the ci-previews branch
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        shell: pwsh
+        run: |
+          $pub = Join-Path $env:RUNNER_TEMP 'previews'
+          New-Item -ItemType Directory -Force $pub | Out-Null
+          Get-ChildItem work/preview -Recurse -Filter *.png -ErrorAction SilentlyContinue | Copy-Item -Destination $pub
+          Set-Content (Join-Path $pub 'SOURCE.txt') "sha=${{ github.sha }} run=${{ github.run_id }}"
+          Set-Location $pub
+          git init -q -b ci-previews
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "Previews of ${{ github.sha }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:ci-previews
       - uses: actions/upload-artifact@v4
         if: always()
         with:
