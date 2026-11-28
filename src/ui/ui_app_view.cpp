@@ -27,7 +27,6 @@
 namespace sm {
 namespace {
 
-constexpr std::uint64_t kSceneSeed = 1;
 constexpr int kSceneDays = 30;
 constexpr int kNoticesShown = 10;
 constexpr float kMinTableHeight = 120.0f;   // a table is at least this high (the window scrolls when it has less room)
@@ -162,15 +161,15 @@ public:
             return true;
         }
         if (scene == "desk-day1") {
-            startGame(newGame(data_, kSceneSeed));
+            startGame(newSceneGame(data_));
             open_.fill(true);
             if (game_) return true;
             error = "scene desk-day1: the game could not be made";
         } else if (scene == "game-month") {
-            startGame(newGame(data_, kSceneSeed));
+            startGame(newSceneGame(data_));
             if (game_) {
                 for (int i = 0; i < kSceneDays; ++i) {
-                    autoMorning(*game_, false, kSceneSeed);
+                    autoMorning(*game_, false, beliefSeed(*game_));
                     advance(*game_, AdvanceMode::OneDay);
                 }
                 open_[indexOf(Window::Books)] = true;
@@ -268,14 +267,16 @@ private:
         // the first write it is moved aside to auto.unreadable-<n>.json.
         if (!autoSaveChecked_) {
             if (std::filesystem::exists(autoSavePath(), ec) && !loadGame(data_, autoSaveFile(), error)) {
-                for (int n = 1; n < 1000; ++n) {
+                bool moved = false;
+                for (int n = 1; n < 1000 && !moved; ++n) {
                     const auto aside = config_.saveDir / ("auto.unreadable-" + std::to_string(n) + ".json");
                     if (std::filesystem::exists(aside, ec)) continue;
                     std::filesystem::rename(autoSavePath(), aside, ec);
-                    if (ec) { showOnDesk("読めない保存を移せないため、保存しませんでした。", true); return false; }
+                    if (ec) break;
                     showOnDesk("読めない保存を " + aside.filename().u8string() + " に移しました。", false);
-                    break;
+                    moved = true;
                 }
+                if (!moved) { showOnDesk("読めない保存を移せないため、保存しませんでした。", true); return false; }
             }
             autoSaveChecked_ = true;
             error.clear();

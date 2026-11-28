@@ -19,7 +19,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 1;   // docs/versions.md
+constexpr int kSaveVersion = 2;   // docs/versions.md (2: the reputation is observed as stars, tasks/mvp M13)
 
 class Game {
 public:
@@ -130,6 +130,8 @@ GamePtr newGame(const GameData& data, std::uint64_t seed) {
     beginDay(*g);
     return g;
 }
+
+GamePtr newSceneGame(const GameData& data) { return newGame(data, 1); }
 
 GamePtr newGameFromClock(const GameData& data) {
     const auto now = std::chrono::system_clock::now().time_since_epoch().count();

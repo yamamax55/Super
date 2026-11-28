@@ -22,6 +22,8 @@ struct Notice { int day = 0; std::string text; bool stop = false; };   // UTF-8
 GamePtr newGame(const GameData& data, std::uint64_t seed);
 // A new game whose world seed comes from the clock: the screens never hold the world's seed (docs/detail-world-model.md 3.5).
 GamePtr newGameFromClock(const GameData& data);
+// The fixed game of the capture scenes (docs/detail-ui.md U6): its seed stays in sim/ like every world seed.
+GamePtr newSceneGame(const GameData& data);
 // Saves to file (write .tmp, then replace). False with a reason.
 bool saveGame(const Game& game, const std::string& file, std::string& error);
 // Loads a save made with the same data (rulesFingerprint) and save version; nullptr with a reason otherwise. The file is untouched.
