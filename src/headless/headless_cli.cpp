@@ -1,9 +1,73 @@
 #include "headless/headless_cli.h"
 
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include "core/rng.h"
+#include "sim/autoplay.h"
+#include "sim/public.h"
+#include "vendor/json.hpp"
+
 namespace sm {
-// M0: the headless run comes with the day loop (tasks/mvp). Until then it refuses with the argument error code.
-int runHeadless(const std::vector<std::string>&, std::string& report) {
-    report = "headless: not built yet";
-    return 2;
+
+int runHeadless(const std::vector<std::string>& args, std::string& report) {
+    int days = 0;
+    long long seed = -1;
+    std::string out = ".", policy = "keep", assets = "assets";
+    for (size_t i = 0; i < args.size(); ++i) {
+        const bool hasValue = i + 1 < args.size();
+        if (args[i] == "--days" && hasValue) days = std::atoi(args[++i].c_str());
+        else if (args[i] == "--seed" && hasValue) seed = std::atoll(args[++i].c_str());
+        else if (args[i] == "--out" && hasValue) out = args[++i];
+        else if (args[i] == "--policy" && hasValue) policy = args[++i];
+        else if (args[i] == "--assets" && hasValue) assets = args[++i];
+        else { report = "headless: unknown argument " + args[i]; return 2; }
+    }
+    if (days < 1 || days > 3660 || seed < 0 || (policy != "keep" && policy != "random")) {
+        report = "headless: usage --days 1..3660 --seed S>=0 [--policy keep|random] [--out folder]";
+        return 2;
+    }
+    DataResult loaded = loadGameData(assets);
+    if (!loaded.ok()) { report = "headless: data problems: " + loaded.problems.front(); return 2; }
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::u8path(out), ec);
+    std::ofstream csv(std::filesystem::u8path(out) / "daily.csv");
+    if (!csv) { report = "headless: cannot write " + out; return 2; }
+    csv << "day,customers,revenue,gross_margin,waste,cash_end,state_hash\n";
+    auto game = newGame(loaded.data, static_cast<std::uint64_t>(seed));
+    std::string end = "completed", violation;
+    int run = 0;
+    const auto t0 = std::chrono::steady_clock::now();
+    while (run < days) {
+        autoMorning(*game, policy == "random", static_cast<std::uint64_t>(seed));
+        const int before = visibleStore(*game).day;
+        const int n = advance(*game, AdvanceMode::OneDay);
+        const VisibleStore v = visibleStore(*game);
+        if (n != 1 || (!v.gameOver && v.day != before + 1)) { end = "violation"; violation = "the day did not advance"; break; }
+        ++run;
+        const DaySummary* s = observations(*game).summary(before);
+        if (!s) { end = "violation"; violation = "no observation for the day"; break; }
+        char line[256];
+        std::snprintf(line, sizeof line, "%d,%d,%lld,%lld,%lld,%lld,%016llx\n", before, s->customers[0] + s->customers[1] + s->customers[2],
+                      static_cast<long long>(s->revenue), static_cast<long long>(s->grossMargin), static_cast<long long>(s->waste),
+                      static_cast<long long>(s->cashEnd), static_cast<unsigned long long>(stateHash(*game)));
+        csv << line;
+        for (const auto& [id, units] : v.stock) if (units < 0) { end = "violation"; violation = "negative stock: " + id; }
+        if (!v.gameOver && v.cash < 0) { end = "violation"; violation = "negative cash without the end"; }
+        if (end == "violation") break;
+        if (v.gameOver) { end = "game_over"; break; }
+    }
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    nlohmann::json result = {{"seed", seed}, {"policy", policy}, {"days", days}, {"days_run", run}, {"end", end},
+                             {"violation", violation}, {"final_state_hash", stateHash(*game)}, {"elapsed_ms", ms}};
+    std::ofstream(std::filesystem::u8path(out) / "result.json") << result.dump(2);
+    const int code = end == "violation" ? 12 : 0;
+    report = "headless: policy=" + policy + " seed=" + std::to_string(seed) + " days=" + std::to_string(run) + "/" +
+             std::to_string(days) + " end=" + end + (violation.empty() ? "" : " (" + violation + ")") + " exit=" + std::to_string(code);
+    return code;
 }
+
 }  // namespace sm

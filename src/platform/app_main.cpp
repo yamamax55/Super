@@ -210,7 +210,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     LocalFree(argv);
     if (!args.empty() && args[0] == "--headless") {
         std::string line;
-        const int code = sm::runHeadless(std::vector<std::string>(args.begin() + 1, args.end()), line);
+        std::vector<std::string> rest(args.begin() + 1, args.end());
+        rest.push_back("--assets");
+        rest.push_back(sm::narrow((sm::executableDirectory() / L"assets").wstring()));
+        const int code = sm::runHeadless(rest, line);
         sm::report(line);
         return code;
     }
