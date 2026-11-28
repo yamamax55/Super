@@ -4,7 +4,7 @@
 - 元にした要件：[要件定義書 v0.2](requirements.md)。資産の一覧：[g4exlike から使う資産](g4exlike-reuse.md)。
 - Gemini の相談と「前提を壊す3つの問い」は、ユーザーの指示「Gemini相談は今はなしで」で行っていない（相談するときは、この文書を元に聞く）。
 - 対象：M0〜M3 を詳しく、M4（多店舗）と M5（仕上げ）は B16b に方針だけ書く。
-- 番号 B01〜B17 を節の ID にする。詳細設計書：[世界モデルと店の運営](detail-world-model.md)（B02・B04〜B06・B09・B10）、[観測と因果推論の道具](detail-observation-belief.md)（B07・B08）、[オントロジー・データ・保存](detail-save-data.md)（B03・B11・B13）、[画面](detail-ui.md)（B12）、[構成・試験・M0 の手順](detail-build-test.md)（B14〜B16）。
+- 番号 B01〜B17 を節の ID にする。詳細設計書：[世界モデルと店の運営](detail-world-model.md)（B02・B04〜B06・B09・B10）、[観測と因果推論の道具](detail-observation-belief.md)（B07・B08）、[オントロジー・データ・保存](detail-save-data.md)（B03・B11・B13）、画面 `detail-ui.md`（B12、作成中）、構成・試験・M0 の手順 `detail-build-test.md`（B14〜B16、作成中）。
 - 数値はすべて仮の調整値。
 
 ## B01 全体像
