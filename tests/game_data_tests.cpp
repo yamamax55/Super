@@ -49,8 +49,13 @@ TEST_CASE("testDataValidationCollectsAll") {
         odd.id = "eff_odd";
         odd.target = "utility";
         odd.form = "cubic";                     // not one of the four forms
+        sm::SupplierDef broken;                 // review P1 (tasks/mvp/checks.md M9): 0 per order and a negative lead time
+        broken.id = "s09";
+        broken.minQty = 0;
+        broken.leadDays = -1;
         data.categories.push_back(vegetable);
         data.suppliers.push_back(fresh);
+        data.suppliers.push_back(broken);
         data.products.push_back(cabbage);
         data.products.push_back(sameCabbage);
         data.products.push_back(nori);
@@ -58,7 +63,9 @@ TEST_CASE("testDataValidationCollectsAll") {
 
         const std::vector<std::string> problems = sm::validateGameData(data);
 
-        REQUIRE(problems.size() == 3);
+        REQUIRE(problems.size() == 5);
+        CHECK(lists(problems, "supplier \"s09\": minQty must be 1 or more (0)"));
+        CHECK(lists(problems, "supplier \"s09\": leadDays must be 0 or more (-1)"));
         CHECK(lists(problems, "products: duplicate id \"u_001\""));
         CHECK(lists(problems, "product \"u_002\": unknown category \"seaweed\""));
         CHECK(lists(problems, "effect \"eff_odd\": unknown form \"cubic\""));

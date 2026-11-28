@@ -314,6 +314,18 @@ std::vector<std::string> collectProblems(const GameData& data) {
         }
         if (product.shelfLifeDays < 0) problems.push_back(place + ": shelfLifeDays must be 0 or more " + counted(product.shelfLifeDays));
     }
+    for (const SupplierDef& supplier : data.suppliers) {
+        const std::string place = "supplier " + quoted(supplier.id);
+        if (supplier.minQty < 1) problems.push_back(place + ": minQty must be 1 or more " + counted(supplier.minQty));
+        if (supplier.leadDays < 0) problems.push_back(place + ": leadDays must be 0 or more " + counted(supplier.leadDays));
+    }
+    const StoreDef& store = data.store;
+    if (!(store.openMinute >= 0 && store.openMinute <= 12 * 60)) problems.push_back("store: openMinute must be within 0..720 " + counted(store.openMinute));
+    if (!(store.closeMinute >= 17 * 60 && store.closeMinute <= 24 * 60)) problems.push_back("store: closeMinute must be within 1020..1440 " + counted(store.closeMinute));
+    if (!(store.minPriceRatio > 0.0 && store.minPriceRatio <= 1.0 && store.maxPriceRatio >= 1.0)) {
+        problems.push_back("store: the price ratios must be 0 < min <= 1 <= max");
+    }
+    if (store.startCash < 0) problems.push_back("store: startCash must be 0 or more " + counted(store.startCash));
     checkIds("segments", data.segments, problems);
     checkIds("districts", data.districts, problems);
     for (const DistrictDef& district : data.districts) {

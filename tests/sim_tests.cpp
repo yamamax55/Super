@@ -1,5 +1,6 @@
 #include "vendor/doctest/doctest.h"
 
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -96,8 +97,30 @@ TEST_CASE("testOrderValidation") {
         CHECK(placeOrder(*g, p.id, s->minQty + 1).error == CommandError::BadValue);
     }
     CHECK(placeOrder(*g, p.id, s->minQty * 1000000).error == CommandError::NoMoney);
+    // The cash exactly enough (review P2): spend down to one more order of exactly the rest, then one unit more is refused.
+    {
+        auto h = newGame(data, 3);
+        const Yen unit = (p.basePrice * 0 + static_cast<Yen>(std::llround(p.basePrice * p.costRate))) * s->minQty;
+        const Yen cash = visibleStore(*h).cash;
+        const int orders = static_cast<int>(cash / unit);
+        if (orders > 1) CHECK(placeOrder(*h, p.id, s->minQty * (orders - 1)).accepted);
+        CHECK(placeOrder(*h, p.id, s->minQty).accepted == (visibleStore(*h).cash >= unit));
+        CHECK(placeOrder(*h, p.id, s->minQty).error == CommandError::NoMoney);
+    }
+    // Made in the store (lead 0): on the shelf at once.
+    for (const auto& q : data.products) {
+        const SupplierDef* own = data.supplier(q.supplier);
+        if (!own || own->leadDays != 0) continue;
+        const int before = visibleStore(*g).stock.at(q.id);
+        REQUIRE(placeOrder(*g, q.id, own->minQty).accepted);
+        CHECK(visibleStore(*g).stock.at(q.id) == before + own->minQty);
+        break;
+    }
     CHECK(placeOrder(*g, "u_999", 1).error == CommandError::Unknown);
     CHECK(setPrice(*g, p.id, 0).error == CommandError::BadValue);
+    const Yen lowest = static_cast<Yen>(std::ceil(p.basePrice * data.store.minPriceRatio));
+    CHECK(setPrice(*g, p.id, lowest).accepted);
+    CHECK(setPrice(*g, p.id, lowest - 1).error == CommandError::BadValue);
     CHECK(setPrice(*g, p.id, p.basePrice * 3).error == CommandError::None);
     CHECK(setPrice(*g, p.id, p.basePrice * 3 + 1).error == CommandError::BadValue);
     CHECK(setPrice(*g, p.id, p.basePrice).accepted);

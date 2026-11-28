@@ -264,6 +264,22 @@ private:
         std::error_code ec;
         std::filesystem::create_directories(config_.saveDir, ec);
         std::string error;
+        // A save this run did not read (another version, other data, broken) is never overwritten (AGENTS.md section 3): before
+        // the first write it is moved aside to auto.unreadable-<n>.json.
+        if (!autoSaveChecked_) {
+            if (std::filesystem::exists(autoSavePath(), ec) && !loadGame(data_, autoSaveFile(), error)) {
+                for (int n = 1; n < 1000; ++n) {
+                    const auto aside = config_.saveDir / ("auto.unreadable-" + std::to_string(n) + ".json");
+                    if (std::filesystem::exists(aside, ec)) continue;
+                    std::filesystem::rename(autoSavePath(), aside, ec);
+                    if (ec) { showOnDesk("読めない保存を移せないため、保存しませんでした。", true); return false; }
+                    showOnDesk("読めない保存を " + aside.filename().u8string() + " に移しました。", false);
+                    break;
+                }
+            }
+            autoSaveChecked_ = true;
+            error.clear();
+        }
         if (saveGame(*game_, autoSaveFile(), error)) {
             hasAutoSave_ = true;
             return true;
@@ -378,6 +394,7 @@ private:
         std::string error;
         GamePtr game = loadGame(data_, autoSaveFile(), error);
         if (game) {
+            autoSaveChecked_ = true;
             startGame(std::move(game));
             titleMessage_.clear();
         } else {
@@ -830,6 +847,7 @@ private:
     GameData data_;
     GamePtr game_;
     bool quit_ = false;
+    bool autoSaveChecked_ = false;         // auto.json was read, or a save that could not be read was moved aside
     bool hasAutoSave_ = false;             // <saveDir>/auto.json is there (「つづきから」 is offered)
     std::string titleMessage_;             // why a game could not be read or made
     std::array<bool, kWindowCount> open_{};
