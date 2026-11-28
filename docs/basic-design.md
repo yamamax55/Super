@@ -1,10 +1,10 @@
-# Super 基本設計書 v0.3
+# Super 基本設計書 v0.4
 
 - 作成：2026-11-28。ユーザーの指示「基本設計を作成して」。
 - 元にした要件：[要件定義書 v0.2](requirements.md)。資産の一覧：[g4exlike から使う資産](g4exlike-reuse.md)。
 - Gemini の相談と「前提を壊す3つの問い」は、ユーザーの指示「Gemini相談は今はなしで」で行っていない（相談するときは、この文書を元に聞く）。
 - 対象：M0〜M3 を詳しく、M4（多店舗）と M5（仕上げ）は B16b に方針だけ書く。
-- 番号 B01〜B17 を節の ID にする。詳細設計書は、この ID ごとに `docs/detail-<ID>-*.md` として起こす。
+- 番号 B01〜B17 を節の ID にする。詳細設計書：[世界モデルと店の運営](detail-world-model.md)（B02・B04〜B06・B09・B10）、[観測と因果推論の道具](detail-observation-belief.md)（B07・B08）、[オントロジー・データ・保存](detail-save-data.md)（B03・B11・B13）、[画面](detail-ui.md)（B12）、[構成・試験・M0 の手順](detail-build-test.md)（B14〜B16）。
 - 数値はすべて仮の調整値。
 
 ## B01 全体像
@@ -27,7 +27,7 @@
  画面の一覧（ui_*_model）→ 窓（*_view.cpp）
 ```
 
-- **情報の壁**：①の隠れた係数は、②③と画面の一覧の関数に渡さない。型で分ける（`TrueWorld` を受け取る関数は `world/` と `observe/` の作りの関数だけ）。答えが漏れると遊びが壊れるので、これを最上位の規則にする。
+- **情報の壁**：①の隠れた係数は、②③と画面の一覧の関数に渡さない。型で分ける（`TrueParams`・`WorldState` を受け取る関数は `world/` と `observe/` の作りの関数だけ）。式は状態を持たない層 `model/` に置き、①は本当の係数で、③は見立ての係数で同じ式を呼ぶ（式の食い違いを起こさない）。答えが漏れると遊びが壊れるので、これを最上位の規則にする。
 - 画面とロジックを分ける（g4exlike と同じ）：判定は `*_view.cpp` に書かず、試験のできる関数に置く。窓は一覧だけを見て描く。
 
 ### 1.2 1日の流れ（プレイヤーから）
@@ -109,13 +109,14 @@ g4exlike の `ontology.h`（型の表・関係の表・見え方・決まった�
 
 因果のモデルを、決まった数の**的**（結果の量の種類）と、データで足せる**効果**（原因→的の効き）の表で表す。新しい原因を足すのに、コードを書かない（要件 §5.2）。
 
-的（M1、5つ）：
+的（M1、6つ。競合との取り合いの `store_attraction` を v0.4 で足した）：
 
 | 的 | 意味 | 単位 |
 |---|---|---|
 | `visit_rate[seg,district,band]` | 1世帯が、その時間帯に来る見込み | 対数の足し算 |
 | `category_rate[seg,cat]` | 来た客がそのカテゴリを買う見込み | 対数の足し算 |
 | `utility[seg,product]` | カテゴリの中の商品の選ばれやすさ | 足し算（ロジット） |
+| `store_attraction[seg,store]` | 自店と競合の店の魅力（取り合いのロジット） | 足し算 |
 | `wait_tolerance[seg]` | 待ちに耐える時間 | 対数の足し算 |
 | `reputation_delta[store]` | 評判の1日の動き | 足し算 |
 
@@ -300,6 +301,7 @@ src/            ゲーム（名前空間 sm）
   platform/     g4exlike から写す：d3d_device・app_main・ui_style・capture_ui・ui_layout_check・crash_*・sound_*・asset_manifest
   core/         rng（鍵つきの引き）・calendar・json の読み込み・保存の版の検査
   ontology/     ontology・ontology_data（g4exlike の ontology.* を写して表を替える）
+  model/        式だけ（効果の評価・来店・買い物・待ち・評判）。係数を引数で受ける。状態を持たない
   world/        effects（効果の評価）・demand（B05）・store_ops（B06）・inventory・day_runner（B02）・competitor
   observe/      observation（B07）
   belief/       belief_graph・why・whatif・experiment・regression
@@ -312,7 +314,7 @@ scripts/        build-app.ps1・run-preview.ps1・glm-worker.sh・check_docs.py 
 assets/         データ
 ```
 
-- `world/` は `belief/` と `ui/` から include できない（情報の壁。B01）。`check_docs.py` と同じ形の検査の道具 `scripts/check_layers.py` で、include の向きを Actions で検める。
+- `world/` の内部（`true_params.h`・`state.h`）は `belief/` と `ui/` から include できない（情報の壁。B01）。見える状態は `world/public.h` だけ。`model/` は `world/`・`belief/`・`ui/` を include しない。`check_docs.py` と同じ形の検査の道具 `scripts/check_layers.py` で、include の向きを Actions で検める。
 - Windows に依らないロジック（`core`・`ontology`・`world`・`observe`・`belief`・`books`）は、標準 C++17 だけで書く。Linux の g++ でも構文が通り、GLM の作業員が `g++ -fsyntax-only` で確かめられる。
 
 ## B15 試験と検証
@@ -364,3 +366,4 @@ assets/         データ
 - v0.1（2026-11-28）：作成。
 - v0.2（2026-11-28）：GLM の照合（`tasks/basic-design/reports/glm-crosscheck-20261128.md`）の16件と参考の4件を直した：知らせ・営業の時間・カテゴリの値付け・仕入れ先の選択・`saturate` の形・苦情の観測・観測の購入の科目・資金の見込みの出し方（情報の壁）・隠れた原因の値の作り直し・暦と出来事の分担・出店と閉店・出典の頁・M1 の導き・M4/M5 の方針・60fps・呼び名。
 - v0.3（2026-11-28）：BD4 の決定と、商品・競合の案のファイル（B13・B17）。
+- v0.4（2026-11-28）：詳細設計で、式だけの層 `model/`（B01・B14）と的 `store_attraction`（B04.1）を足した。詳細設計書への案内。
