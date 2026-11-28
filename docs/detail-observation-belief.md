@@ -7,12 +7,12 @@
 
 | 守り方 | 中身 | 試験 |
 |---|---|---|
-| 型 | `belief/` の関数の引数は `const ObsLog&`・`const Beliefs&`・`const PublicView&` だけ。`TrueParams`・`WorldState` を受け取る関数を `belief/` に置かない | `check_layers.py`（include の向き） |
+| 型 | `belief/` の関数の引数は `const ObsLog&`・`const Beliefs&`・`const PublicView&` と、派生した種 `beliefSeed`（世界モデル §3.5 の `deriveSeed`）だけ。`TrueParams`・`WorldState`・世界の種を受け取る関数を `belief/` に置かない | `check_layers.py`（include の向き） |
 | include | `belief/`・`ui/` は `world/true_params.h`・`world/state.h` を include しない。`world/public.h` だけ | `check_layers.py` |
 | 記録 | `observe/record.cpp` だけが `WorldState` を読み、`ObsLog` に書く。書くのは §2 の表の欄だけ | E の試験（下） |
 | 振る舞い | 本当の係数だけを変えた2つの世界で、同じ観測の記録を `belief/` に渡したとき、出力（なぜ・もし・実験の結果）が同じ | `testBeliefIgnoresTrueParams` |
 
-`PublicView`：`world/public.h` の、プレイヤーに見える店の状態と効果の表の構造（ID・的・原因・形・`params`・`prior`・`observable`・`label`）。
+`PublicView`：`world/public.h` の、プレイヤーに見える店の状態と効果の表の構造（ID・的・原因・形・`params`・`prior`・`label`）。隠れた効果の行は、聞き込みで明かされたものだけを含む。
 
 ## 2 観測の記録（B07）
 
@@ -22,15 +22,16 @@
 |---|---|---|
 | `daySummary` | day・天気（雨・最高気温）・曜日・祝日・給料日・営業の時間・売上・客数・粗利・廃棄の額・人件費 | 毎日 |
 | `bandVisits` | day・band・客数（レジを通った人数。客層は分からない） | 毎日 |
-| `productSales` | day・band・productId・売れた数・売上・欠品の有無 | 毎日 |
+| `productSales` | day・band・productId・売れた数・売上・欠品の有無（閉店の行に廃棄の数と見切りで売れた数） | 毎日 |
 | `categoryBaskets` | day・カテゴリの組（c1 < c2）・同時に買った人数 | 毎日。組は 105 通り |
 | `waits` | day・band・平均の待ち（分）・レジに並んだ人数の平均 | 毎日（並んだ人数は画面の詳細設計 U0 の U-03） |
-| `complaints` | day・種類（待ち・欠品・鮮度・値段）・件数 | 毎日 |
+| `complaints` | day・種類（待ち・欠品・鮮度・値段）・件数（客層は分からない） | 毎日 |
+| `dayCauses` | day・見える原因の値（`price.image`・`rep.level` の表示値・商品ごとの `stock.freshness`・`stock.out_prev`・カテゴリごとの `shelf.gap`・時間帯ごとの `wait.minutes`・`flyer.*`・`cal.*`・`weather.*`） | 毎日。なぜ？・分析が2つの日の原因を比べるため。`hidden.*` は書かない |
 | `actions` | day・自店の施策（値札の変更・チラシ・人の配置・発注） | 毎日 |
 | `forecasts` | day・翌日の予報（雨の見込み・最高気温） | 前日の閉店に |
 | `surveys` | week・客層・回答の数・満足・待ちの印象・値段の印象（1〜5 の平均） | 買った週だけ |
 | `compFlyers` | week・競合 k・特売の品と値段・値段の指数 | 買った週だけ |
-| `hints` | day・聞き込みの手がかりの文・指す原因の ID（外れのこともある） | 聞き込みをした日 |
+| `hints` | day・手がかりの文・明かされた効果の ID（正しい手がかりなら本物の隠れた効果、外れなら係数 0 の囮の効果 `eff_decoy_*`。どちらかは記録から分からない） | 聞き込みをした日 |
 
 - 書かないもの：本当の係数、隠れた原因の値、客層ごとの来店の人数、欲しかった数（取りこぼし）、期待値。
 - 客数は「レジを通った人数」：来たが買わずに帰った人は数えない（真の世界は知っている）。
@@ -40,7 +41,7 @@
 - 予報：翌日の雨は `P(当たる) = 0.85`（`draw(seed,"forecast","rain",day)`）、気温は ±2℃ の一様の揺れ。
 - アンケート：回答の数 n = 客層ごとに 30（費用 20,000 円/週）。満足の平均は真の値に、標本の揺れ（標準偏差 1.0/√n）を足して 0.1 刻みに丸める。
 - 苦情：満足の低い客のうち割合 `complainRate`（隠れた係数）が言う。`poissonDraw` で件数。
-- 聞き込み（店長の時間 2 時間）：その日に続いている隠れた原因があれば確率 0.6 で正しい手がかり、なければ確率 0.2 で外れの手がかり（ありそうな原因の中から）。
+- 聞き込み（店長の時間 2 時間）：その日に続いている隠れた原因があれば確率 0.6 で正しい手がかり、なければ確率 0.2 で外れの手がかり（囮の効果 `eff_decoy_*` の中から）。手がかりで明かされた効果の行は、`world/public.h` の効果の表の構造に出るようになる。
 
 ## 3 仮説の図（B08.1）
 
@@ -78,7 +79,7 @@ struct Beliefs { std::vector<BeliefRow> rows; };   // effectId の順
 ## 5 もし〜なら（B08.3）
 
 - 入力：今日の店の状態（`PublicView`）、変えたい施策（値札・発注・人の配置・チラシ・営業の時間）、期間（明日／7日）、天気は予報（7日先までは月の平年の値）。
-- 計算：見立ての `{mean, sd}` から係数の組を K=32 本引く（`draw(seed, "whatif", effectId, k)` から正規の値。`seed` は世界の種、`k` は 0〜31。施策の中身では引き直さない＝比べる2つの施策で同じ組を使う）。各組で `model/` の**期待値の式**だけを回し（揺れを入れない）、売上・粗利・廃棄・欠品の見込みを出す。
+- 計算：見立ての `{mean, sd}` から係数の組を K=32 本引く（`draw(beliefSeed, "whatif", "<effectId>/<k>", 0)` と `"whatif2"` の2つの一様の値からボックス＝ミュラーで正規の値。`beliefSeed` は派生した種、`k` は 0〜31。施策の中身では引き直さない＝比べる2つの施策で同じ組を使う）。各組で `model/` の**期待値の式**だけを回し（揺れを入れない）、売上・粗利・廃棄・欠品の見込みを出す。
 - 出力：K 本の 10%・50%・90% の値。今の施策のままの見込みとの差も同じ組で出す（差の幅が狭くなる）。
 - 在庫は見込みの中でも減らす（欠品を見込みに入れる）。
 - 性能：1日分の期待値の式は、本当の進行の約 1/3（揺れを引かない）。7日 × 32 本で 100ms 以内を目標。
@@ -100,7 +101,8 @@ struct ExperimentPlan {
 };
 ```
 
-- くじ：日ごとに `draw(seed, "exp", id, day) < 0.5` で処置の群。地区の単位は、地区ごとに1回引く。
+- くじ：日ごとに `draw(beliefSeed, "exp", "<id>/d", day) < 0.5` で処置の群。地区の単位は、地区ごとに `draw(beliefSeed, "exp", "<id>/<地区の ID>", 0)` で1回引く。地区の単位はチラシの施策だけ。
+- 日数の下限：`max(7, k + 5)`（k は説明の量の数 = 2 + 調べる原因の数。§6.2 の `n − k < 5` で解析できなくならないように、命令の検査で拒む）。
 - 実験の間、処置の日の施策は実験が予約する（`applyPlans` が読む）。プレイヤーが同じ対象の施策を手で変えたら、注意の印を付ける。
 
 ### 6.2 解析
@@ -139,7 +141,7 @@ struct ExperimentPlan {
 | 区分 | `TEST_CASE` | 確かめること |
 |---|---|---|
 | E | `testBeliefIgnoresTrueParams` | 本当の係数だけ違う2つの世界の、同じ観測の記録から、なぜ・もし・実験の出力が同じ |
-| E | `testObsLogHasNoHiddenFields` | `ObsLog` の JSON に、隠れた原因の ID・本当の係数の値が出ない（鍵の名前の検査） |
+| E | `testObsLogHasNoHiddenFields` | `ObsLog` の JSON に、本当の係数の値・隠れた原因の値・`hidden.*` の原因の名前が出ない。隠れた効果の ID は、`hints` で明かされたものだけ（本物と囮が同じ扱い） |
 | R | `testRegressionKnownAnswer` | 既知の係数で作った揺れのない表から、τ と γ をぴったり取り戻す。共線の量を外す。`n − k < 5` で解析しない |
 | R | `testBeliefUpdateOrderFree` | 推定 A・B を A→B と B→A で取り込んで同じ。外すと元に戻る |
 | D | `testWhatIfDeterministic` | 同じ入力で同じ 10/50/90%。比べる2つの施策で同じ係数の組を使う |

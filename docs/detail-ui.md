@@ -29,6 +29,18 @@
 | U-19 | 見切りの対象は、期限の日が明日以下のロットだけ（世界モデル §5.4） |
 | U-24 | 案B。ただし `--capture-ui` の場面では時刻を固定して描く（PNG を同じにする） |
 | U-25 | 出さない語：SCM・交絡・係数・ロジット・効用・回帰・事前分布。事典の用語のデータに置く |
+| 照合（`tasks/detailed-design/reports/claude-crosscheck-20261128.md`）で決めたこと | 下の行。本文の型・名前より優先する |
+| 商品の ID | `product/u_001` の形（保存・データの詳細設計 §1.2）。本文の `product/4902220770199` の例は誤り |
+| `AdvanceMode` | `OneDay`・`ToWeekEnd`・`ToNextNotice`。定義は `sim/public.h` に1か所 |
+| 実験の型 | 観測と因果推論の詳細設計 §6.1 の `ExperimentPlan`（`Assignment`・`Unit`・`metric`・`covariates`・`startDay`）を正とし、`ExperimentDesign` は使わない。地区の単位はチラシの施策だけ。日数の下限は `max(7, k + 5)`（同 §6.1） |
+| なぜ？の量 | 観測と因果推論 §4.1 の4つ（商品の売れた数・カテゴリの売上・客数・粗利）。`WhyMetric::Waste` は外す。`AnalyzeHistory` は同 §6.1 の `Metric` を使う |
+| 仮説の図の行 | 一覧の型は `BeliefViewRow`（`belief/` の `BeliefRow` と名前を分ける）。状態は `BeliefRow::Stance`（`Effective`・`NotEffective`・`Unknown`）を使う。隠れた効果の行は、聞き込みで明かされたものだけを出し、`SetBeliefState` もそれだけを受け付ける |
+| 売り場図の格子 | U4.1 の例（長方形の一覧）は案A。決定は U-12 の案B（文字の格子と対応表）。棚は売り場に属する |
+| 発注の案 | U2.4 の「W による」は U-18 による |
+| 命令の検査（U3.3 の直し） | `SetPrice`：基準の値段の 0.3〜3 倍、外は `BadValue`（`TooLarge` は使わない）。`PlaceOrder`：最小の数の倍数でなければ `BadValue`、発注の額が資金を超えれば `NoMoney`（仕入れは発注の日に払う。世界モデル §6）。`SetStaffing`：1人の1日の勤務が `maxHoursPerDay` を超える・同じ時間帯に2つの役は `TooLarge`。`SetBusinessHours`：開店 ≤ 12:00・閉店 ≥ 17:00・15分刻み、外は `BadValue`。`SetCategoryPrice`：50〜200%、カテゴリの全部の値札を上書きする |
+| 導きの進み | U-09 のとおり保存に入れる。U5.2 の「入れない」は誤り |
+| `game-month` | 方針は `keep`（ヘッドレスの既定。構成の詳細設計 §0）。資金が尽きて `game_over` になった場合も、検査は「終わりの判定を通らない負の資金が無い」 |
+| 廃棄の多い棚 | 観測の `productSales` の閉店の行の廃棄の数から、売り場ごとに出す（観測と因果推論 §2.1） |
 
 ## U1 方針
 

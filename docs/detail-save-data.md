@@ -14,12 +14,12 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 | `OntologyType` | 基本設計 B03.1 の12の型（`Store, Department, Category, Product, Supplier, Segment, District, Competitor, Staff, Action, Event, Experiment`） |
 | `OntologyRelation` | `PartOf, Substitutes, BoughtWith, Supplies, LivesIn, Near, Prefers, WorksIn, Targets, Affects` |
 | 見え方 | `Public`・`Hidden` の2段（g4exlike の `OwnFaction`・`Self` は使わない） |
-| 作る関数（producer） | `ontology_products.cpp`（売り場の木・仕入れ・代わり・巻き添え）、`ontology_town.cpp`（客層・地区・競合）、`ontology_beliefs.cpp`（`Affects` を仮説の図から作る） |
+| 作る関数（producer） | `ontology_products.cpp`（売り場の木・仕入れ・代わり・巻き添え）、`ontology_town.cpp`（客層・地区・競合）。`Affects` は `ui/ui_guide_model.cpp` が仮説の図から作る（`ontology/` は `belief/` を include しない） |
 | 消す所 | 人物・家・勢力・艦隊などの producer と、それらの型に頼る検査 |
 
 - 型と関係の表は `assets/ontology.json` に置き、読み込みで `validateOntologySchema`（写したもの）を通す。
 - `Affects` は仮説の図（`Beliefs`）からだけ作る。`TrueParams` から作る関数を書かない（情報の壁）。
-- `Substitutes`・`BoughtWith` は事実として見せるが、強さ（`weight`）は出さない。
+- `Substitutes`・`BoughtWith`・`Prefers` は事実として見せるが、強さ（`weight`）は出さない。
 
 ### 1.2 ID の決まり
 
@@ -33,8 +33,8 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 |---|---|---|
 | `assets/ontology.json` | `types[]`（name・label）、`relations[]`（name・from・to・symmetric・visibility・label） | 手で |
 | `assets/products.json` | `products[]`：id・jan・name・maker・size・category・basePrice・costRate・shelfLifeDays・supplier・q（1人の個数）・baseUtility・keyItem（値段の印象に使う主な品）・secPerUnit；`substitutes[]`・`boughtWith[]`（[id, id, weight]） | `tools/import_products.py` が `assets-src/products.csv` と `assets-src/product-links.csv` から |
-| `assets/store.json` | 店の型・売り場・棚の枠・仕入れ先（leadDays・minQty・priceIndex）・従業員・レジの serviceMin・maxWaitMin・`u0[c]`・チラシの単価・光熱費・家賃 | 手で |
-| `assets/store-layout.json` | 格子（幅・高さ・マスの種類）・棚とカテゴリの対応 | 手で（画面の詳細設計による） |
+| `assets/store.json` | 店の型・売り場・棚の枠・仕入れ先（leadDays・minQty・priceIndex）・従業員（maxHoursPerDay）・レジの serviceMin・maxWaitMin・`u0[c]`・チラシの単価と品の上限（20）・光熱費・家賃・命令の範囲（値札の比 0.3〜3、カテゴリの % 50〜200、見切り 0〜90%、実験 7〜56 日・同時に 3 つ）・`wasteWarnRate`（0.15） | 手で |
+| `assets/store-layout.json` | 文字の並びの格子と、文字→棚・売り場の対応表（画面の詳細設計 U-12） | 手で |
 | `assets/town.json` | 地区・客層・世帯数 `H[s][d]`・`baseVisit[s][b]`・`baseCategory[s][c]`・`baseWaitTolerance[s]`・`priceSens[s]`・`distCoef[s]`・`A_out`・店（自店と競合）の位置と `baseAttraction`・競合の値段の指数 | `tools/build_town.py` が `assets-src/competitors.csv` と統計から |
 | `assets/effects.json` | 効果の行（世界モデル §3.2・§8） | 手で |
 | `assets/calendar.json` | 開始の年の祝日の表・給料日の決まり・カテゴリの季節の型（月ごとの値）・天気の平年（月ごとの雨の日の率・最高気温の平均と標準偏差） | `tools/build_calendar.py` が家計調査と気象庁の CSV から |
@@ -85,7 +85,7 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 ```
 
 - `saveVersion`：保存の形の版。`docs/versions.md` の台帳で番号を取る（AGENTS.md §2）。
-- `rulesFingerprint`：`assets/` の、ゲームが読む全部の JSON を、ファイル名の順に、改行を LF にそろえて FNV-1a 64 したもの。データが変わると本当の係数・隠れた原因も変わるので、違えば拒む。
+- `rulesFingerprint`：規則と世界に効くデータ（`ontology.json`・`products.json`・`store.json`・`town.json`・`effects.json`・`calendar.json`・`events.json`・`scenarios.json`）を、ファイル名の順に、改行を LF にそろえて FNV-1a 64 したもの。データが変わると本当の係数・隠れた原因も変わるので、違えば拒む。画面だけのデータ（`store-layout.json`・`guide-terms.json`・`data-sources.json`）は含めない。
 - `stateHash`：下の本体（`stateHash` の欄を除く）を、鍵の順をそろえた JSON（`nlohmann::json::dump()` は鍵を並べる）の FNV-1a 64。読み込みで計算し直し、違えば壊れた保存として拒む。
 
 ### 3.3 本体の欄
@@ -96,7 +96,7 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 | `lots` | 在庫のロット（productId・qty・receivedDay・expiryDay・unitCost）。productId、receivedDay の順 | ① |
 | `orders` | 発注の残り（orderNo の順） | ① |
 | `plans` | 予約された施策（値札・チラシ・品揃え・人の配置。適用の日の順） | ① |
-| `lagged` | 遅れて効く原因の過去の値（`lag` の効果が読む日数ぶん。原因の名前・日の順） | ① |
+| `lagged` | 遅れて効く原因の過去の値（`lag` の効果が読む日数ぶん。原因の名前・日の順）。見える原因だけ（隠れた原因の過去の値は作り直す） | ① |
 | `prevDay` | 前の日の原因の値（`stock.out_prev`・`wait.minutes`・`shelf.gap`） | ① |
 | `hiddenRuns` | `chance` の隠れた出来事の、続いている回の始まった日 | ①（下の注） |
 | `obs` | 観測の記録（`ObsLog` の表） | ② |

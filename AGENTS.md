@@ -30,7 +30,7 @@
 | 本体のビルド | Actions（Windows） | `src/build-app.ps1` | M0 で g4exlike から写す。`/utf-8`・`/MT`・`/WX`、通れば警告0 |
 | ロジックのテスト | Actions（Windows） | `tests/run.ps1`（`-Filter` で一部） | M0 で写す |
 | 画面の確認 | Actions（Windows） | `scripts/run-preview.ps1 -Name <場面>` | WARP で 1920×1080。PNG と窓の一覧（`.ui.json`）を成果物（artifact）に残す。終了コード 0 は場面の検査も合格、12 は失敗 |
-| ヘッドレス | Actions（Windows） | `super.exe --headless --days N --seed S` | 落ちる・止まる・負の在庫・負の資金で 12 |
+| ヘッドレス | Actions（Windows） | `super.exe --headless --days N --seed S` | 落ちる・止まる・負の在庫・終わりの判定を通らない負の資金で 12。資金が尽きた終わり（`game_over`）は 0 |
 
 - g4exlike の機械全体のビルドの枠・.obj の共有キャッシュ・E ドライブの台帳は使わない（Actions の実行環境は毎回まっさら）。PCH は使ってよい。
 - **マージの前の確認**：PR の先頭の版で Actions が全部緑であること（文書・構文・ビルド・テスト・preview）。UI を変えたら、司令塔が成果物の PNG を取り寄せて目で見る。結果は PR の本文か `checks.md` に書く。

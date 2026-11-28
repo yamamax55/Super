@@ -18,6 +18,11 @@
 | UD-24・UD-28 | **進行のまとめ役の層 `src/sim/` を足す**。`sim/day_loop.*` が、`world/` の区間の処理（入荷・営業・評判の更新・帳簿）を呼び、続けて `observe/record`（観測の記録）・`belief/` の実験の集計・知らせを呼ぶ。`world/` は `observe/`・`belief/` を include しない。真の世界を外から進めるのは `sim/` だけで、`headless/`・`platform/`（`capture_ui` の通しの場面）・`ui/` の命令は `sim/` を通す。`sim/` は `world/`・`observe/`・`belief/`・`books/` を include してよく、`ui/` は `sim/` の公開の見出し（`sim/public.h`：命令の受付と見える状態）だけを include する | 層が互いを include し合うのを防ぎ、情報の壁の出入り口を1か所にする |
 | UD-26 | 基本設計 B14 に `model/`・`sim/`・`headless/` と `src/build-app.ps1` を、AGENTS.md §2 のロジックの層の一覧に `model`・`sim` を足す。文書の名前は今の名前のまま（基本設計の冒頭の案内を正とする） | — |
 | ほか | UD-04・07・08・10・13・15〜18・20・22・23・25・27 は案のとおりにし、M0 の §6.1 の調査と最初の Actions の run で確かめる | 読めば分かる・動かせば分かるもの |
+| 照合で決めたこと（`tasks/detailed-design/reports/claude-crosscheck-20261128.md`） | 下の行。本文より優先する | — |
+| 名前 | 観測の記録は `observe/record.*`（と `observe/obs_log.*`）。データの読み込みは `core/data_load.*`（`loadGameData`）。`json_load.*` は使わない | 世界モデル・保存の詳細設計に合わせる |
+| include の向き（§1.2 の表の直し） | `model/` は `core/`・`ontology/`・`model/` を読んでよい。`world/` は `books/` を読んでよい（帳簿の関数は純粋）。`belief/`・`ui/` は `world/public.h` だけを読んでよい（ほかの `world/` は reject）。`ui/` は `sim/public.h` も読んでよい。見える状態の型は `world/public.h`、命令の型は `sim/public.h`（UD-24 の行の「見える状態」は `world/public.h` の誤り）。`ontology/` は `belief/` を読まない（`Affects` は `ui/` が作る） | 情報の壁の出入り口を決めた所に限る |
+| `sim` の層 | §1.1 の木、§4 の `logic-syntax` の for 文、§4.1 の層の表に `sim` を足す | AGENTS.md §2 |
+| ヘッドレス | `--policy` は省略できて既定は `keep`。`game_over`（資金が尽きた終わり）は終了コード 0・`end: game_over`。Actions の手は終了コードに加えて `result.json` の `end` が `completed` か `game_over` であることを確かめる | 世界モデル §6 |
 
 - 元にしたもの：[基本設計書](basic-design.md)の B14・B15・B16、[g4exlike から使う資産](g4exlike-reuse.md)、`AGENTS.md`、`.github/workflows/check.yml`。タスクは `tasks/dd-build/`。
 - 確かめたことには g4exlike のファイルの行番号を付ける。`build-app.ps1`・`tests/run.ps1`・`run-preview.ps1`・`pch.ps1` は、g4exlike の `prototypes/dxlib-title/` または `scripts/`・`tests/` にあるものを指す（Super にはまだ無い）。版は [g4exlike から使う資産](g4exlike-reuse.md) の書く `7015f66` とする（この作業場所の g4exlike の版は確認していない）。
