@@ -212,7 +212,7 @@ g4exlike の「世界の網」（`ontology.h`。型・関係・見え方・決�
 
 | 項目 | 要件 |
 |---|---|
-| 環境 | C++17、Windows、Visual Studio 2026（MSVC）、Win32 + Direct3D 11 + Dear ImGui。外部ライブラリは §9.1 のものだけ。GitHub Actions の `windows-latest` に入っている Visual Studio の版を `check.yml` の記録で確かめ、2026 が無ければ、実行環境に合わせるか、入れる手順を足すかを決める |
+| 環境 | C++17、Windows、Visual Studio 2026（MSVC）、Win32 + Direct3D 11 + Dear ImGui。外部ライブラリは §9.1 のものだけ。GitHub Actions の `windows-latest` は、2026-11-28 の記録（`check.yml`、run 46154051070）で、実行環境の像 `win25-vs2026` 20261123.321.1・Visual Studio Enterprise 2026 18.12・MSVC 19.52.37029（x64）・Windows SDK 10.0.26100.0。追加の手順なしでビルドできる見込み |
 | 検証の場所 | GitHub Actions（§9.4）。PR ごとに文書の検査、M0 からはビルド・テスト・preview |
 | 決定性 | 同じ種・同じ操作で同じ結果。保存→再開で同じ結果。乱数は決まった乱数の部品だけ |
 | 保存 | 毎日の終わりに自動保存。開発中は互換を持たず、版の違う保存は拒む。発売の前に互換の方針を決める |

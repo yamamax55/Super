@@ -14,11 +14,12 @@
 
 - 2026-11-28：ユーザーの指示「Git hub actionを使って」で、`.github/workflows/check.yml`（文書の検査と Windows の実行環境のツールチェーンの記録）と `scripts/check_docs.py` を足した。要件定義書 v0.1a。
 
+- 2026-11-28：`check.yml` の初回（run 46154051070、`380ee8f`）が合格。`windows-latest` は `win25-vs2026`：Visual Studio Enterprise 2026 18.12、MSVC 19.52.37029、Windows SDK 10.0.26100.0。
+
 ## 未解決
 - Gemini のセカンドオピニオン（3つの問い）。
 - 未決事項 D1〜D9（要件定義書 §11）。
 - 検証は GitHub Actions に決まった。残りの D7：GLM の作業員を Actions で動かすか（`ZAI_API_KEY` の secret が要る）。
-- Actions の `windows-latest` に Visual Studio 2026 があるか（`check.yml` の記録で確かめる）。
 
 ## 次の一手
 1. ユーザーの Windows の機械で `gemini-brief.md` を Gemini に相談し、答えを `reviews/` に置く。
