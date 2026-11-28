@@ -1,4 +1,4 @@
-# Super 詳細設計書：オントロジー・データ・保存 v0.1
+# Super 詳細設計書：オントロジー・データ・保存 v0.2
 
 - 作成：2026-11-28。元：[基本設計](basic-design.md) B03・B11・B13。式は [detail-world-model.md](detail-world-model.md)、観測と仮説は [detail-observation-belief.md](detail-observation-belief.md)。
 
@@ -40,6 +40,7 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 | `assets/calendar.json` | 開始の年の祝日の表・給料日の決まり・カテゴリの季節の型（月ごとの値）・天気の平年（月ごとの雨の日の率・最高気温の平均と標準偏差） | `tools/build_calendar.py` が家計調査と気象庁の CSV から |
 | `assets/events.json` | 出来事・隠れた原因 | 手で |
 | `assets/scenarios.json` | シナリオ：開始の日・資金・地区の選び・目標・導きの札・隠れた原因の選び | 手で |
+| `assets/guide-terms.json` | 事典の用語（語・読み・説明・関連の項目）と、画面に出さない語の一覧（画面の詳細設計 U-16・U-25） | 手で |
 | `assets/data-sources.json` | 出典：統計の名・表の ID（e-Stat の `statsDataId`）・取った日・利用規約の名・URL・どのファイルのどの欄に使ったか | `tools/` が書く |
 
 - 文字コードは UTF-8（BOM なし）。数は JSON の数（文字列にしない）。お金は円の整数。
@@ -139,3 +140,8 @@ PR を出す前に行を足す。番号は等しいかだけを見る（大小�
 | SD1 | 保存の大きさ（365 日の `productSales` は 120×3×365 行 ≈ 13 万行） | JSON で数 MB。重ければ M3 で列の形にする |
 | SD2 | e-Stat の API キーの持ち方 | ユーザーの環境の変数。取り込みは手で回す |
 | SD3 | 手で別名の保存の数の上限 | 10 |
+
+## 更新履歴
+
+- v0.1（2026-11-28）：作成。
+- v0.2（2026-11-28）：`guide-terms.json` を足した（画面の詳細設計 U-16）。
