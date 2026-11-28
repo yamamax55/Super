@@ -11,12 +11,12 @@
 - 入れない（後の段）：売り場図・人の配置（レジは固定）・待ち行列・チラシ・見切り・惣菜・競合の AI・実験・もし〜なら・仮説の図の更新・アンケート・聞き込み・隠れた出来事・導き・音・アイコン。
 
 ## 完成条件（確認方法つき）
-- [ ] Windows の本体が警告 0 でビルドできる — 確認：Actions の `build-test`
-- [ ] ロジックの試験が合格 — 確認：`scripts/test-linux.sh` と Actions の `build-test`（Windows の `tests/run.ps1`）
-- [ ] 同じ種・同じ命令で同じ結果（D）、保存→再開で同じ結果（S） — 確認：`testAdvanceSameSeedSameHash`・`testSaveResumeSameAsContinuous`
-- [ ] 情報の壁：`belief/`・`ui/` が `world/` の内部を include しない、本当の係数を変えても `belief/` の出力が変わらない（E） — 確認：`scripts/check_layers.py` と `testBeliefIgnoresTrueParams`
-- [ ] ヘッドレスで 365 日 × 種 20 が終了コード 0 — 確認：Actions の `build-test`
-- [ ] 画面：題名・朝の机（1日目）・30日後の帳簿と「なぜ？」が描ける — 確認：Actions の `preview` の PNG を司令塔が目で見る
+- [x] Windows の本体が警告 0 でビルドできる — 確認：Actions の `build-test`
+- [x] ロジックの試験が合格 — 確認：`scripts/test-linux.sh` と Actions の `build-test`（Windows の `tests/run.ps1`）
+- [x] 同じ種・同じ命令で同じ結果（D）、保存→再開で同じ結果（S） — 確認：`testAdvanceSameSeedSameHash`・`testSaveResumeSameAsContinuous`
+- [x] 情報の壁：`belief/`・`ui/` が `world/` の内部を include しない、本当の係数を変えても `belief/` の出力が変わらない（E） — 確認：`scripts/check_layers.py` と `testBeliefIgnoresTrueParams`
+- [x] ヘッドレスで 365 日 × 種 20 が終了コード 0 — 確認：Actions の `build-test`
+- [x] 画面：題名・朝の机（1日目）・30日後の帳簿と「なぜ？」が描ける — 確認：Actions の `preview` の PNG を司令塔が目で見る
 
 ## 制約
 - 段の大きさ（25ファイル・+600行）は、MVP の自走の間は1本の PR（#1 とは別の PR）にまとめず、まとまりごとにコミットを分ける。vendor の写しは数えない。

@@ -55,5 +55,15 @@
 | 11-28 19:15 | e981293（終わりは d744223：間は司令塔のコミット） | 同じ差分の `src`・`tests`（vendor・platform を除く）、観点3（Opus） | P1 1件・P2 6件（M10 の重なり1件を含む）。`reviews/claude-20261128-1915-save-determinism.md` |
 | 11-28 19:10 | e981293 | `git diff 7387e93 HEAD`（vendor を除く）、観点1・2・4（Sonnet） | P1 2件・P2 1件（M9〜M12）。前後の `git rev-parse HEAD` と `git diff \| sha256sum` は一致（e981293・空の差分） |
 
+## 完成条件の判定（最終版 615c1d9）
+| 完成条件 | 判定 | 根拠 |
+|---|---|---|
+| Windows の本体が警告 0 でビルドできる | 達成 | Actions run 46180749770 の `build-test`（`build-app: exit 0, warnings 0`、`/WX`） |
+| ロジックの試験が合格 | 達成 | 同じ run の `logic-linux`（g++）と `build-test`（Windows の `tests/run.ps1`）。15 件 |
+| D・S | 達成 | `testAdvanceSameSeedSameHash`・`testSaveResumeSameAsContinuous`・`testSaveRejectsMismatch`（同じ run） |
+| 情報の壁（E） | 達成 | `docs` の `check_layers.py`（違反 0）と `testBeliefIgnoresTrueParams`（同じ run）。保存・決定性・情報の壁のレビュー2回（P1 は全部直した） |
+| ヘッドレス 365 日 × 種 20 が終了コード 0 | 達成 | 同じ run の `build-test` の Headless の手順 |
+| 画面：題名・1日目の机・30日後の帳簿と「なぜ？」 | 達成 | 同じ run の場面の手順（3場面 EXIT=0、知らない場面 EXIT=2）。PNG は `ci-previews`（sha 0a3c90a）を司令塔が目で見た |
+
 ## 未検証事項
 - Windows での全部の試験とヘッドレス・場面の PNG（第2波の取り込み後）。
