@@ -17,7 +17,8 @@ double effectValue(const EffectDef& e, double coef, double x);
 bool effectInScope(const EffectDef& e, const std::string& segment, const std::string& category, int band);
 // The source name of e for an item: e.source with "[p]" replaced by "[<productId>]" and "[c]" by "[<categoryId>]".
 std::string sourceKey(const EffectDef& e, const std::string& productId, const std::string& categoryId);
-// Sum over the effects with this target in scope, in effect id order: effectValue(e, coefs[e.id], causes[sourceKey(...)]).
+// Sum over the effects with this target in scope, in effect id order: effectValue(e, coefs[e.id], causes[sourceKey(...)]),
+// times the segment's priceSens for an effect with segmentScale "priceSens" (B1).
 double targetSum(const GameData& data, const Coefs& coefs, const Causes& causes, const std::string& target,
                  const std::string& segment, const std::string& category, const std::string& productId, int band);
 

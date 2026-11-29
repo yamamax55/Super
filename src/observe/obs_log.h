@@ -14,6 +14,8 @@ struct DaySummary {
     int day = 0; bool rain = false; int maxTemp = 0; bool weekend = false; bool payday = false;
     std::array<int, 3> customers{};
     Yen revenue = 0, grossMargin = 0, waste = 0, costs = 0, cashEnd = 0;
+    std::array<double, 3> waitMinutes{};   // the mean wait at the registers by band (tasks/m1-staff)
+    int waitedTooLong = 0;                 // visitors who waited too long or found no register (what the staff hear)
 };
 struct ProductDay { int day = 0; std::string productId; std::array<int, 3> sold{}; std::array<bool, 3> stockout{}; Yen revenue = 0; int discarded = 0; };
 struct DayCauses { int day = 0; Causes causes; };   // observable causes only

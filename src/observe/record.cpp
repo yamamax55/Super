@@ -32,6 +32,8 @@ void recordDay(const GameData& data, const DayResult& result, const WorldState& 
     summary.waste = result.waste;
     summary.costs = result.labor + result.utilities + result.rent;
     summary.cashEnd = afterClose.cash;
+    summary.waitMinutes = result.waitMinutes;
+    summary.waitedTooLong = result.waitedTooLong;
     log.days.push_back(summary);
 
     for (const auto& [productId, sale] : result.sales) {   // productId order (the map's)
@@ -52,7 +54,11 @@ void recordDay(const GameData& data, const DayResult& result, const WorldState& 
     // inner 0..1000 value (with it the true coefficient of the reputation's move could be read back from two days).
     Causes observed = result.causes;
     const auto rep = observed.find("rep.level");
-    if (rep != observed.end()) rep->second = reputationShown(rep->second);
+    if (rep != observed.end()) {
+        rep->second = reputationShown(rep->second);
+        const auto gap = observed.find("rep.gap");   // the same wall for the gap to the normal (tasks/m1-staff)
+        if (gap != observed.end()) gap->second = 0.5 - rep->second;
+    }
     // The hidden causes (hidden.*, tasks/m2) never reach the record either: only the world and sim know them.
     for (auto it = observed.begin(); it != observed.end();) {
         it = it->first.rfind("hidden.", 0) == 0 ? observed.erase(it) : std::next(it);

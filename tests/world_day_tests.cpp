@@ -31,6 +31,9 @@ WorldState stateOn(const GameData& data, const std::vector<int>& qty, int day) {
     w.day = day;
     w.cash = data.store.startCash;
     w.reputation = data.store.startReputation;
+    w.openMinute = data.store.openMinute;   // the store's hours and registers at the start (tasks/m1-staff)
+    w.closeMinute = data.store.closeMinute;
+    for (int band = 0; band < 3; ++band) w.registers[band] = data.store.startRegisters[band];
     for (std::size_t i = 0; i < data.products.size(); ++i) {
         const ProductDef& p = data.products[i];
         w.prices[p.id] = p.basePrice;
@@ -204,7 +207,8 @@ TEST_CASE("testSaleBoundaries") {
     CHECK(emptyState.stockoutBandsPrev.at(starved) == kBands);
     CHECK(customersOf(emptyResult) > 0);
     CHECK(emptyResult.customers == wanted.customers);
-    CHECK(emptyState.reputation == data.store.startReputation);   // the reputation moves with yesterday's stockouts
+    // The reputation moves with yesterday's stockouts (none here) and today's waits, the same as on the full shelf's day.
+    CHECK(emptyState.reputation == fullState.reputation);
 
     // The same seed and the same state give the same day.
     WorldState again = stateOn(data, oneEmpty, 0);
@@ -213,7 +217,7 @@ TEST_CASE("testSaleBoundaries") {
     CHECK(textOf(again) == textOf(emptyState));
 
     // Opening at 12:00: the morning band has no length. Nobody passes the registers in it and nothing sells in it;
-    // labor and utilities are those of the shorter day.
+    // labor and utilities are those of the shorter day, and the morning's registers cost nothing.
     GameData noon = data;
     noon.store.openMinute = 12 * 60;
     WorldState noonState = stateOn(noon, plenty, 0);
@@ -225,9 +229,13 @@ TEST_CASE("testSaleBoundaries") {
     }
     const int fullHours = (data.store.closeMinute - data.store.openMinute) / 60;
     const int noonHours = (noon.store.closeMinute - noon.store.openMinute) / 60;
-    CHECK(wanted.labor == fullHours * data.store.laborPerHour);
+    // The register hours of the start: 3, 5 and 4 hours by band (9:00-21:00); 0, 5 and 4 when opening at noon.
+    const int* reg = data.store.startRegisters;
+    const int registerHours = reg[0] * 3 + reg[1] * 5 + reg[2] * 4;
+    const int noonRegisterHours = reg[1] * 5 + reg[2] * 4;
+    CHECK(wanted.labor == fullHours * data.store.laborPerHour + registerHours * data.store.wagePerHour);
     CHECK(wanted.utilities == fullHours * data.store.utilitiesPerHour);
-    CHECK(noonResult.labor == noonHours * noon.store.laborPerHour);
+    CHECK(noonResult.labor == noonHours * noon.store.laborPerHour + noonRegisterHours * noon.store.wagePerHour);
     CHECK(noonResult.utilities == noonHours * noon.store.utilitiesPerHour);
 
     // The rent falls on the month's last day only.
@@ -256,6 +264,25 @@ TEST_CASE("testSaleBoundaries") {
     runDay(data, truth, belowZero);
     CHECK(belowZero.cash == -1);
     CHECK(belowZero.gameOver);
+
+    // G (m1-staff S1, 10 x 3 = 30): a move of the reputation below one point a day is carried, not lost to rounding. Only the
+    // return to the normal moves it here: 0.004 x the gap of 0.1 is 0.4 points a day, so the third day makes the first point,
+    // up from 400 and down from 600 alike (trunc toward 0), and the rest is carried.
+    TrueParams returning = truth;
+    returning.coefs.at("eff_stockout_rep") = 0.0;
+    returning.coefs.at("eff_wait_rep") = 0.0;
+    returning.coefs.at("eff_rep_return") = 0.004;
+    const struct { int from; int afterTwo; int afterThree; } moves[] = {{400, 400, 401}, {600, 600, 599}};
+    for (const auto& m : moves) {
+        WorldState w = stateOn(data, plenty, 0);
+        w.reputation = m.from;
+        runDay(data, returning, w);
+        runDay(data, returning, w);
+        CHECK(w.reputation == m.afterTwo);
+        runDay(data, returning, w);
+        CHECK(w.reputation == m.afterThree);
+        CHECK(w.reputationCarry == doctest::Approx(m.from < 500 ? 0.2 : -0.2).epsilon(1e-6));
+    }
 }
 
 TEST_CASE("testDayCustomersInRange") {

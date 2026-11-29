@@ -57,12 +57,16 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     auto a = newGame(data, 11);
     playDays(*a, 20, 11);
     placeOrder(*a, data.products.front().id, 60);   // an order still on its way at the save
+    REQUIRE(setBusinessHours(*a, 10 * 60, 20 * 60).accepted);   // hours and registers other than the start (tasks/m1-staff)
+    REQUIRE(setRegisters(*a, 2, 1).accepted);
     std::string error;
     const std::string file = tempFile("resume.json");
     REQUIRE(saveGame(*a, file, error));
     auto b = loadGame(data, file, error);
     REQUIRE_MESSAGE(b, error);
     CHECK(stateHash(*a) == stateHash(*b));
+    CHECK(visibleStore(*b).openMinute == 10 * 60);
+    CHECK(visibleStore(*b).registers[2] == 1);
     playDays(*a, 10, 11);
     playDays(*b, 10, 11);
     CHECK(stateHash(*a) == stateHash(*b));
@@ -222,6 +226,9 @@ TEST_CASE("testSaveRejectsMismatch") {
         {"unknown-order.json", [](nlohmann::json& j) { j["orders"][0][1] = "u_999"; }},
         {"day-skew.json", [](nlohmann::json& j) { j["today"]["day"] = 7; }},
         {"old-version.json", [](nlohmann::json& j) { j["saveVersion"] = 1; }},
+        // m1-staff reviews P2 (1 x 8 = 8): more registers than the staff is refused before the search over the counts.
+        {"huge-registers.json", [](nlohmann::json& j) { j["world"]["registers"] = {1000000000, 0, 1000000000}; }},
+        {"odd-hours.json", [](nlohmann::json& j) { j["world"]["openMinute"] = 545; }},
     };
     for (const Bad& b : bad) {
         const std::string f = rewrittenSave(good, b.edit, b.name);

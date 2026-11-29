@@ -1,6 +1,7 @@
 #include "core/game_data.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -23,7 +24,8 @@ using nlohmann::json;
 
 // The files of the game data, in name order (the fingerprint follows this order).
 constexpr const char* const kFiles[] = {"calendar.json", "effects.json", "products.json", "store.json", "town.json"};
-constexpr const char* const kTargets[] = {"category_rate", "reputation_delta", "store_attraction", "utility", "visit_rate"};
+constexpr const char* const kTargets[] = {"category_rate", "reputation_delta", "store_attraction", "utility", "visit_rate",
+                                           "wait_tolerance"};
 constexpr const char* const kForms[] = {"linear", "log", "saturate", "threshold"};
 
 std::string hex16(std::uint64_t value) {
@@ -191,6 +193,19 @@ void readStore(const json& doc, GameData& data) {
     store.laborPerHour = getInteger(doc, "laborPerHour", place);
     store.openMinute = static_cast<int>(getInteger(doc, "openMinute", place));
     store.closeMinute = static_cast<int>(getInteger(doc, "closeMinute", place));
+    store.staffCount = static_cast<int>(getInteger(doc, "staffCount", place));
+    store.wagePerHour = getInteger(doc, "wagePerHour", place);
+    store.maxHoursPerDay = static_cast<int>(getInteger(doc, "maxHoursPerDay", place));
+    const std::string registersPlace = fieldAt(place, "startRegisters");
+    const json& registers = field(doc, "startRegisters", place);
+    if (!registers.is_array() || registers.size() != 3) fail(registersPlace + " is not an array of 3 integers");
+    for (std::size_t band = 0; band < 3; ++band) {
+        const json& count = registers.at(band);
+        if (!count.is_number_integer()) fail(itemAt(registersPlace, band) + " is not an integer");
+        store.startRegisters[band] = count.get<int>();
+    }
+    store.serviceMin = getNumber(doc, "serviceMin", place);
+    store.maxWaitMin = getNumber(doc, "maxWaitMin", place);
     store.baseAttraction = getNumber(doc, "baseAttraction", place);
     store.outsideAttraction = getNumber(doc, "outsideAttraction", place);
     store.startReputation = static_cast<int>(getInteger(doc, "startReputation", place));
@@ -209,6 +224,7 @@ void readTown(const json& doc, GameData& data) {
         segment.id = getText(row, "id", place);
         segment.label = getText(row, "label", place);
         segment.priceSens = getNumber(row, "priceSens", place);
+        segment.baseWaitTolerance = getNumber(row, "baseWaitTolerance", place);
         const std::string visitPlace = fieldAt(place, "baseVisit");
         const json& visit = field(row, "baseVisit", place);
         if (!visit.is_array() || visit.size() != 3) fail(visitPlace + " is not an array of 3 numbers");
@@ -256,6 +272,7 @@ void readEffects(const json& doc, GameData& data) {
         effect.scale = getNumberOr(row, "scale", 1.0, place);
         effect.line = getNumberOr(row, "line", 0.0, place);
         if (const json* observable = opt(row, "observable")) effect.observable = asFlag(*observable, fieldAt(place, "observable"));
+        if (opt(row, "segmentScale")) effect.segmentScale = getText(row, "segmentScale", place);
         effects.push_back(std::move(effect));
     }
     sortById(effects);
@@ -326,7 +343,32 @@ std::vector<std::string> collectProblems(const GameData& data) {
         problems.push_back("store: the price ratios must be 0 < min <= 1 <= max");
     }
     if (store.startCash < 0) problems.push_back("store: startCash must be 0 or more " + counted(store.startCash));
+    if (store.staffCount < 0 || store.wagePerHour < 0 || store.maxHoursPerDay < 1) {
+        problems.push_back("store: staffCount and wagePerHour must be 0 or more, maxHoursPerDay 1 or more");
+    }
+    bool registersInRange = true;
+    for (int band = 0; band < 3; ++band) {
+        if (store.startRegisters[band] < 0 || store.startRegisters[band] > store.staffCount) {
+            problems.push_back("store: startRegisters must be within 0..staffCount " + counted(store.startRegisters[band]));
+            registersInRange = false;
+        }
+    }
+    // The start must pass the same checks as a save of it (m1-staff reviews P2): steps of 15 minutes, and registers the staff
+    // can work.
+    if (store.openMinute % 15 != 0 || store.closeMinute % 15 != 0) problems.push_back("store: the business hours must be in steps of 15 minutes");
+    const std::array<int, 3> start{store.startRegisters[0], store.startRegisters[1], store.startRegisters[2]};
+    const std::array<double, 3> hours{bandHours(store.openMinute, store.closeMinute, 0), bandHours(store.openMinute, store.closeMinute, 1),
+                                      bandHours(store.openMinute, store.closeMinute, 2)};
+    if (registersInRange && minStaffNeeded(start, hours, store.maxHoursPerDay) > store.staffCount) {
+        problems.push_back("store: the staff cannot work startRegisters in the business hours");
+    }
+    if (!(store.serviceMin > 0.0 && store.maxWaitMin > 0.0)) problems.push_back("store: serviceMin and maxWaitMin must be above 0");
     checkIds("segments", data.segments, problems);
+    for (const SegmentDef& segment : data.segments) {
+        if (!(segment.baseWaitTolerance > 0.0)) {
+            problems.push_back("segment " + quoted(segment.id) + ": baseWaitTolerance must be above 0 " + counted(segment.baseWaitTolerance));
+        }
+    }
     checkIds("districts", data.districts, problems);
     for (const DistrictDef& district : data.districts) {
         for (const auto& [segment, households] : district.households) {
@@ -341,6 +383,9 @@ std::vector<std::string> collectProblems(const GameData& data) {
         if (!oneOf(kTargets, effect.target)) problems.push_back(place + ": unknown target " + quoted(effect.target));
         if (!oneOf(kForms, effect.form)) problems.push_back(place + ": unknown form " + quoted(effect.form));
         if (!(effect.priorSd >= 0.0)) problems.push_back(place + ": priorSd must be 0 or more " + counted(effect.priorSd));
+        if (!effect.segmentScale.empty() && effect.segmentScale != "priceSens") {
+            problems.push_back(place + ": unknown segmentScale " + quoted(effect.segmentScale));
+        }
         if (effect.form == "saturate" && !(effect.scale > 0.0)) {
             problems.push_back(place + ": the form saturate needs scale above 0 " + counted(effect.scale));
         }
@@ -352,6 +397,45 @@ std::vector<std::string> collectProblems(const GameData& data) {
 }  // namespace
 
 std::vector<std::string> validateGameData(const GameData& data) { return collectProblems(data); }
+
+double bandHours(int openMinute, int closeMinute, int band) {
+    switch (band) {
+        case 0: return std::max(0, 12 * 60 - openMinute) / 60.0;
+        case 1: return 5.0;   // the afternoon is fixed
+        case 2: return std::max(0, closeMinute - 17 * 60) / 60.0;
+        default: return 0.0;
+    }
+}
+
+int minStaffNeeded(const std::array<int, 3>& registers, const std::array<double, 3>& hours, int maxHoursPerDay) {
+    std::array<int, 3> n{};
+    for (int b = 0; b < 3; ++b) {
+        n[b] = hours[b] > 0.0 ? std::max(0, registers[b]) : 0;
+        if (n[b] > 0 && hours[b] > maxHoursPerDay) return INT_MAX;
+    }
+    // Whether one person can work these bands in a day. A person works one band, two or all three.
+    const auto fits = [&](bool b0, bool b1, bool b2) {
+        return (b0 ? hours[0] : 0.0) + (b1 ? hours[1] : 0.0) + (b2 ? hours[2] : 0.0) <= maxHoursPerDay;
+    };
+    const int all = fits(true, true, true) ? std::min({n[0], n[1], n[2]}) : 0;
+    int best = INT_MAX;
+    for (int x012 = 0; x012 <= all; ++x012) {
+        const int max01 = fits(true, true, false) ? std::min(n[0], n[1]) - x012 : 0;
+        for (int x01 = 0; x01 <= max01; ++x01) {
+            const int max02 = fits(true, false, true) ? std::min(n[0] - x012 - x01, n[2] - x012) : 0;
+            for (int x02 = 0; x02 <= max02; ++x02) {
+                const int max12 = fits(false, true, true) ? std::min(n[1] - x012 - x01, n[2] - x012 - x02) : 0;
+                for (int x12 = 0; x12 <= max12; ++x12) {
+                    const int r0 = n[0] - x012 - x01 - x02, r1 = n[1] - x012 - x01 - x12, r2 = n[2] - x012 - x02 - x12;
+                    if (r0 < 0 || r1 < 0 || r2 < 0) continue;
+                    best = std::min(best, x012 + x01 + x02 + x12 + r0 + r1 + r2);
+                }
+            }
+        }
+    }
+    return best;
+}
+
 
 DataResult loadGameData(const std::string& dir) {
     DataResult result;

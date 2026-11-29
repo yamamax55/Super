@@ -46,12 +46,18 @@ std::string sourceKey(const EffectDef& e, const std::string& productId, const st
 
 double targetSum(const GameData& data, const Coefs& coefs, const Causes& causes, const std::string& target,
                  const std::string& segment, const std::string& category, const std::string& productId, int band) {
+    // The segment's price sensitivity (B1): 1 for no segment or one not listed.
+    double priceSens = 1.0;
+    for (const SegmentDef& s : data.segments) {
+        if (s.id == segment) priceSens = s.priceSens;
+    }
     double sum = 0.0;
     for (const EffectDef& e : data.effects) {   // id order: the loader sorts the table by id
         if (e.target != target || !effectInScope(e, segment, category, band)) continue;
         const auto coef = coefs.find(e.id);
         const auto x = causes.find(sourceKey(e, productId, category));
-        sum += effectValue(e, coef != coefs.end() ? coef->second : 0.0, x != causes.end() ? x->second : 0.0);
+        const double term = effectValue(e, coef != coefs.end() ? coef->second : 0.0, x != causes.end() ? x->second : 0.0);
+        sum += e.segmentScale == "priceSens" ? priceSens * term : term;
     }
     return sum;
 }

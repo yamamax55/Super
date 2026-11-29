@@ -92,4 +92,6 @@ Yen unitCost(const ProductDef& p) {
     return static_cast<Yen>(std::llround(static_cast<double>(p.basePrice) * p.costRate));
 }
 
+double worldBandHours(const WorldState& w, int band) { return bandHours(w.openMinute, w.closeMinute, band); }
+
 }  // namespace sm

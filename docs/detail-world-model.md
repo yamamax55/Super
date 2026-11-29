@@ -107,7 +107,11 @@
 | `stock.freshness[p]` | 棚の主なロットの（今日 − 入荷の日）÷ 期限の日数 | 〇 |
 | `shelf.gap[c]` | 品出しの足りなさ（§5.2）0〜1 | 〇 |
 | `wait.minutes[b]` | 前の日の同じ時間帯の平均の待ち（分） | 〇 |
+| `store.hours[b]` | その日の時間帯の長さ（時間。営業の時間から。来店の式はこれを読む。m1-staff） | 〇 |
+| `store.registers[b]` | その日の時間帯のレジの人数（m1-staff） | 〇 |
+| `wait.over_rate` | その日に待ちすぎた客（レジ 0 人の時間帯の客を含む）÷ 来た客（m1-staff。同じ日の評判の動きに効く） | 〇 |
 | `rep.level` | 評判 ÷ 1000 | 〇（表示は5段階） |
+| `rep.gap` | 0.5 − 評判 ÷ 1000（町の並みとの差。m1-staff） | 〇（表示の5段階から作る） |
 | `hidden.*` | 隠れた原因（出来事の表で決まる） | ✕ |
 
 ### 3.4 隠れた係数と隠れた原因
@@ -181,7 +185,7 @@ sold[p,b] = min(want[p,b], stock[p])
 
 ### 4.6 評判と遅れて効く量
 
-- 評判 `rep` は 0〜1000 の整数。閉店で `rep += round(1000 × reputation_delta)`（切り詰め 0〜1000）。`reputation_delta` の効果は、欠品の率・待ちの超過・鮮度・値段の印象・苦情。
+- 評判 `rep` は 0〜1000 の整数。閉店で `x = carry + 1000 × reputation_delta`、`rep += trunc(x)`（切り詰め 0〜1000）、`carry = x − trunc(x)`（1点に満たない動きを翌日に持ち越す。保存する。m1-staff：毎日丸めると小さな動きが全部消えていた）。`reputation_delta` の効果は、欠品の率・待ちの超過・鮮度・値段の印象・苦情と、町の並み（500）へ戻る `eff_rep_return`（m1-staff：下げる効果しかないと評判は戻らない）。
 - 翌日の来店に `rep.level` で効く（`lag` ではなく、状態として持つ）。
 
 ### 4.7 境界の表
@@ -209,6 +213,7 @@ sold[p,b] = min(want[p,b], stock[p])
 ### 5.2 人の配置
 
 - 従業員 `{staffId, role, wage, maxHoursPerDay}` を `store.json` に。時間帯ごとに役割（レジ・品出し・惣菜）へ割り当てる。1人が同じ時間帯に2つの役割は持てない。
+- m1-staff（段A1）の実装：従業員は人数 `staffCount`・レジの時給 `wagePerHour`・`maxHoursPerDay` だけ（名前と個別の時給は持たない）。役はレジだけ（品出しは A2）。時間帯ごとのレジの人数を、1人が1日に `maxHoursPerDay` 以内で、働く時間帯は丸ごと受け持つとして組めるか（`minStaffNeeded ≤ staffCount`）で検める。人件費 = ほかの人 `laborPerHour` × 営業の時間 + `wagePerHour` × レジの人の時間。
 - 品出しの足りなさ：`need[c,b] = sold[c,b] × secPerUnit[c]`、`cap[b] = 品出しの人数 × hours[b] × 3600`。`shelf.gap[c]`（翌日の原因）= `max(0, 1 − cap/need)` をカテゴリの売れの比で配る。
 - 1日の勤務が `maxHoursPerDay`（既定 8）を超える割り当て、同じ時間帯に2つの役の割り当ては、命令の検査で拒む（要件 §2.5 の労働の線を、最適な手にしないために「選べない」ようにする）。
 - 営業の時間：開店は 12:00 以前、閉店は 17:00 以後、15 分刻み（午後の時間帯を固定にしているため。外は `BadValue`）。
@@ -219,6 +224,7 @@ sold[p,b] = min(want[p,b], stock[p])
 - 待ち行列 M/M/c の平均の待ち（アーラン C）：到着 `λ = 時間帯の買い物の人数 / (hours×60)`（人/分）、1台の処理 `μ = 1 / serviceMin`（`store.json`、既定 1.2 分）、台数 `c` = レジの人数。`ρ = λ/(cμ)`。
 - `ρ ≥ 1`（あふれ）：待ちを上限 `maxWaitMin`（30分）とする（売れは減らさない）。**レジ 0 人の時間帯は、買い物の前に判定して買い物をしない**（在庫を減らさない。来た客は全員取りこぼし。苦情の大きな原因）。時間帯の長さ 0 は待ち 0。
 - 待ちが `wait_tolerance[s]` を超えた客層の割合が、満足と評判と苦情に効く。
+- m1-staff の実装：我慢 `t_s = baseWaitTolerance[s] × exp(wait_tolerance の効果)`。待ちすぎた客の数 = `min(来た客, poissonDraw(来た客 × P(Wq > t_s), seed, "wait", "<客層>//<時間帯>", day))`、`P(Wq > t) = C × exp(−(cμ − λ) t)`（あふれは 1）。レジ 0 人の時間帯は来た客の全部。式は Octave の queueing（`erlangc.m`）・Rust の poolsim-core・Wolfram の ErlangC の説明で確かめた標準の形（Erlang B の漸化式から C）を自分で書いた（`tasks/m1-staff/progress.md`）。
 - アーラン C の式は OSS-First で既存の実装を確かめてから写す（標準の式。`progress.md` に出典）。
 
 ### 5.4 見切り
@@ -256,7 +262,7 @@ sold[p,b] = min(want[p,b], stock[p])
 | eff_hot_cat | category_rate（飲料・冷凍の氷菓） | weather.temp | linear | 0.03, 0.015 | 〇 |
 | eff_cold_cat | category_rate（鍋の材料：野菜・鮮魚・日配） | weather.temp | linear | −0.015, 0.01 | 〇 |
 | eff_payday_cat | category_rate（精肉・鮮魚） | cal.payday | linear | 0.15, 0.08 | 〇 |
-| eff_price_util | utility | price.ratio[p] | log | −2.5, 0.8（客層ごとに倍率 `priceSens[s]`） | 〇 |
+| eff_price_util | utility | price.ratio[p] | log | −2.5, 0.8（客層ごとに倍率 `priceSens[s]`。`effects.json` の `"segmentScale": "priceSens"`。B1 で入れた） | 〇 |
 | eff_flyer_util | utility | flyer.item[p] | linear | 0.6, 0.3 | 〇 |
 | eff_partner_util | utility | promo.partner[p] | linear | 0.3, 0.2 | 〇 |
 | eff_fresh_util | utility（生鮮・日配・惣菜） | stock.freshness[p] | linear | −1.2, 0.5 | 〇 |
@@ -265,7 +271,8 @@ sold[p,b] = min(want[p,b], stock[p])
 | eff_markdown_scale | （見切りの markdownScale） | — | — | 30, 10（%） | — |
 | eff_wait_tol | wait_tolerance | cal.weekend | linear | 0.15, 0.1 | 〇 |
 | eff_stockout_rep | reputation_delta | stock.out_prev の店の平均 | linear | −0.004, 0.002 | 〇 |
-| eff_wait_rep | reputation_delta | 待ちの超過の割合 | linear | −0.006, 0.003 | 〇 |
+| eff_wait_rep | reputation_delta | wait.over_rate | linear | −0.03, 0.01（m1-staff で −0.006 から。小さすぎて評判が動かなかった） | 〇 |
+| eff_rep_return | reputation_delta | rep.gap | linear | 0.02, 0.005（m1-staff） | 〇 |
 | eff_fresh_rep | reputation_delta | 鮮度の平均 | linear | −0.002, 0.001 | 〇 |
 | eff_construction_visit | visit_rate（地区 east） | hidden.construction[east] | linear | −0.25, 0.08 | ✕（M2 から） |
 | eff_tv_util | utility（その商品） | hidden.tv[p] | linear | 0.8, 0.3 | ✕（M2 から） |

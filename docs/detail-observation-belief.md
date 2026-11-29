@@ -24,7 +24,7 @@
 | `bandVisits` | day・band・客数（レジを通った人数。客層は分からない） | 毎日 |
 | `productSales` | day・band・productId・売れた数・売上・欠品の有無（閉店の行に廃棄の数と見切りで売れた数） | 毎日 |
 | `categoryBaskets` | day・カテゴリの組（c1 < c2）・同時に買った人数 | 毎日。組は 105 通り |
-| `waits` | day・band・平均の待ち（分）・レジに並んだ人数の平均 | 毎日（並んだ人数は画面の詳細設計 U0 の U-03） |
+| `waits` | day・band・平均の待ち（分）・レジに並んだ人数の平均 | 毎日（並んだ人数は画面の詳細設計 U0 の U-03）。m1-staff の実装は、日の行（`DaySummary`）の時間帯ごとの平均の待ちと、待ちすぎた客の数（店員が聞く数。苦情の文は後の段） |
 | `complaints` | day・種類（待ち・欠品・鮮度・値段）・件数（客層は分からない） | 毎日 |
 | `dayCauses` | day・見える原因の値（`price.image`・`rep.level` の表示値・商品ごとの `stock.freshness`・`stock.out_prev`・カテゴリごとの `shelf.gap`・時間帯ごとの `wait.minutes`・`flyer.*`・`cal.*`・`weather.*`） | 毎日。なぜ？・分析が2つの日の原因を比べるため。`hidden.*` は書かない |
 | `actions` | day・自店の施策（値札の変更・チラシ・人の配置・発注） | 毎日 |

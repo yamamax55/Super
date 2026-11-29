@@ -1,6 +1,7 @@
 #pragma once
 // The true world's state (docs/detail-world-model.md sections 1, 5). Only world/, sim/ and observe/record include this header
 // (scripts/check_layers.py). The true coefficients are in world/true_params.h.
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -17,11 +18,14 @@ struct WorldState {
     int phase = 0;                          // 0 morning (the desk), 1 business, 2 closing
     Yen cash = 0;
     int reputation = 500;                   // 0..1000
+    double reputationCarry = 0.0;           // the part of the reputation's moves below one point, kept for the next day
     std::map<std::string, Yen> prices;      // productId -> price tag
     std::vector<Lot> lots;                  // productId, then receivedDay order
     std::vector<Order> orders;              // orderNo order
     int nextOrderNo = 1;
     std::map<std::string, int> stockoutBandsPrev;   // productId -> bands out of stock yesterday (0..3)
+    int openMinute = 9 * 60, closeMinute = 21 * 60;   // the business hours (tasks/m1-staff)
+    std::array<int, 3> registers{};                    // the staff at the registers by band
     bool gameOver = false;
 };
 
@@ -35,5 +39,7 @@ std::vector<Discard> discardExpired(WorldState& w);
 int takeUnits(WorldState& w, const std::string& productId, int qty, Yen& costOut);
 // The unit cost of a product: round(basePrice * costRate).
 Yen unitCost(const ProductDef& p);
+// The band's hours under the world's business hours.
+double worldBandHours(const WorldState& w, int band);
 
 }  // namespace sm

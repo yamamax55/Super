@@ -9,7 +9,10 @@
 namespace sm {
 
 double bandHours(const StoreDef& store, int band);   // morning [open,12:00), afternoon 12-17, evening [17:00,close); never negative
+// The cause holding the band's hours of the day (observable; tasks/m1-staff): "store.hours[<band>]".
+std::string hoursCause(int band);
 // Expected visitors of the segment from the district in the band: households * exp(base + visit effects) * hours * share,
+// hours: the cause hoursCause(band) when the table has it, else the store's,
 // share = exp(A_self) / (exp(A_self) + exp(outside)), A_self = baseAttraction + store_attraction effects.
 double expectedVisits(const GameData& data, const Coefs& coefs, const Causes& causes, const std::string& segment,
                       const std::string& district, int band);

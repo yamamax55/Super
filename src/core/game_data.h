@@ -2,6 +2,7 @@
 // The game's data read from assets/*.json (docs/detail-save-data.md section 2). MVP scope (tasks/mvp/task.md): one store, no
 // competitors' AI, no flyers, no staff detail, no experiments.
 #include <cstdint>
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -27,7 +28,8 @@ struct CategoryDef { std::string id, label; double u0 = 0.0; };   // u0: the "do
 struct SupplierDef { std::string id, label; int leadDays = 1; int minQty = 1; };
 struct SegmentDef {
     std::string id, label;
-    double priceSens = 1.0;                       // multiplies eff_price_util
+    double priceSens = 1.0;                       // multiplies the effects with segmentScale "priceSens" (eff_price_util)
+    double baseWaitTolerance = 5.0;               // minutes at the registers before the wait is too long (tasks/m1-staff)
     double baseVisit[3] = {0.0, 0.0, 0.0};        // log visits per household-hour, by band
     std::map<std::string, double> baseCategory;   // category id -> log rate of buying the category
 };
@@ -38,14 +40,32 @@ struct EffectDef {
     double priorMean = 0.0, priorSd = 0.0;
     double ref = 1.0, scale = 1.0, line = 0.0;   // log / saturate / threshold
     bool observable = true;
+    std::string segmentScale;                    // "" or "priceSens": the term is multiplied by the segment's priceSens (B1)
 };
 struct StoreDef {
-    Yen startCash = 0, rentPerMonth = 0, utilitiesPerHour = 0, laborPerHour = 0;
+    Yen startCash = 0, rentPerMonth = 0, utilitiesPerHour = 0;
+    Yen laborPerHour = 0;     // the staff off the registers, per hour of business
     int openMinute = 9 * 60, closeMinute = 21 * 60;   // band lengths: morning [open, 12:00), afternoon 12-17, evening [17:00, close)
+    // The registers (tasks/m1-staff): the staff, the wage of one at a register, the most hours one works in a day, the registers
+    // staffed at the start by band, the minutes to serve one customer and the longest wait counted.
+    int staffCount = 0;
+    Yen wagePerHour = 0;
+    int maxHoursPerDay = 8;
+    int startRegisters[3] = {0, 0, 0};
+    double serviceMin = 1.2, maxWaitMin = 30.0;
     double baseAttraction = 0.0, outsideAttraction = 0.0;
     int startReputation = 500;   // 0..1000
     double minPriceRatio = 0.3, maxPriceRatio = 3.0;
 };
+
+// The band's hours for the business hours: morning [open, 12:00), afternoon 12-17 (fixed), evening [17:00, close); never
+// negative.
+double bandHours(int openMinute, int closeMinute, int band);
+// The fewest staff who can work the registers by band when one works at most maxHoursPerDay hours in a day and stays the
+// whole of each band worked (tasks/m1-staff). A band of 0 hours needs nobody. INT_MAX when a band alone is longer than
+// maxHoursPerDay and has a register. The counts are expected within 0..staffCount (the callers check it first: the search
+// is over the counts).
+int minStaffNeeded(const std::array<int, 3>& registers, const std::array<double, 3>& hours, int maxHoursPerDay);
 
 struct GameData {
     std::vector<ProductDef> products;      // id order
