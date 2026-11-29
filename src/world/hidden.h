@@ -7,6 +7,7 @@
 #include <vector>
 #include "core/game_data.h"
 #include "model/effects.h"
+#include "world/true_params.h"
 
 namespace sm {
 
@@ -19,6 +20,7 @@ struct HiddenEventDef {
     int from = -1, to = -1;                    // fixed window (from >= 0)
     double chance = 0.0; int duration = 0;     // chance events (chance > 0)
     std::vector<std::string> products;         // the candidates of a [p] source
+    bool decoy = false;                        // a decoy of the inquiry: its effect's true coefficient is 0 (world/ only)
 };
 // assets/events.json ({"events":[...]}); problems are appended (missing file: no events, no problem).
 std::vector<HiddenEventDef> loadHiddenEvents(const std::string& dir, std::vector<std::string>& problems);
@@ -26,5 +28,8 @@ std::vector<HiddenEventDef> loadHiddenEvents(const std::string& dir, std::vector
 Causes hiddenCausesOf(const std::vector<HiddenEventDef>& events, std::uint64_t seed, int day);
 // The effect ids of the events active on the day (id order), for the hints.
 std::vector<std::string> activeHiddenEffects(const std::vector<HiddenEventDef>& events, std::uint64_t seed, int day);
+// Sets the true coefficient of every decoy event's effect to 0 (M2 review P1: the decoy mark lives in events.json, read by world/
+// and sim/ only, never in the effect's id).
+void zeroDecoys(TrueParams& truth, const std::vector<HiddenEventDef>& events);
 
 }  // namespace sm

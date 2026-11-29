@@ -72,6 +72,10 @@ HiddenEventDef readEvent(const json& row, std::size_t index) {
     if (const json* from = opt(row, "from")) event.from = static_cast<int>(asInteger(*from, fieldAt(place, "from")));
     if (const json* to = opt(row, "to")) event.to = static_cast<int>(asInteger(*to, fieldAt(place, "to")));
     if (const json* chance = opt(row, "chance")) event.chance = asNumber(*chance, fieldAt(place, "chance"));
+    if (const json* decoy = opt(row, "decoy")) {
+        if (!decoy->is_boolean()) fail(fieldAt(place, "decoy") + " is not true or false");
+        event.decoy = decoy->get<bool>();
+    }
     if (const json* duration = opt(row, "duration")) {
         event.duration = static_cast<int>(asInteger(*duration, fieldAt(place, "duration")));
     }
@@ -199,6 +203,11 @@ std::vector<std::string> activeHiddenEffects(const std::vector<HiddenEventDef>& 
         if (std::find(ids.begin(), ids.end(), event.effectId) == ids.end()) ids.push_back(event.effectId);
     }
     return ids;
+}
+
+void zeroDecoys(TrueParams& truth, const std::vector<HiddenEventDef>& events) {
+    for (const HiddenEventDef& e : events)
+        if (e.decoy) truth.coefs[e.effectId] = 0.0;
 }
 
 }  // namespace sm

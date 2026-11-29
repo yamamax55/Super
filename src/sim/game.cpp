@@ -175,6 +175,7 @@ GamePtr newGame(const GameData& data, std::uint64_t seed, GameMode mode) {
     if (mode == GameMode::Causal) {
         std::vector<std::string> problems;
         g->hidden = loadHiddenEvents(data.assetsDir, problems);
+        zeroDecoys(g->truth, g->hidden);
     }
     refreshBeliefs(*g);
     beginDay(*g);
@@ -359,6 +360,7 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         if (g->mode == GameMode::Causal) {
             std::vector<std::string> problems;
             g->hidden = loadHiddenEvents(data.assetsDir, problems);
+        zeroDecoys(g->truth, g->hidden);
         }
         refreshBeliefs(*g);
         const json& t = j.at("today");
@@ -394,22 +396,18 @@ CommandReceipt inquire(Game& g) {
     const int day = g.world.day;
     const std::vector<std::string> active = activeHiddenEffects(g.hidden, g.seed, day);
     std::string effectId;
-    if (!active.empty()) {
-        if (uniform(g.seed, "hint", "", day) < 0.6) effectId = active[draw(g.seed, "hint", "pick", day) % active.size()];
-    } else if (uniform(g.seed, "hint", "", day) < 0.2) {
-        std::vector<std::string> decoys;
-        for (const auto& e : g.data.effects) if (e.id.rfind("eff_decoy_", 0) == 0) decoys.push_back(e.id);
-        if (!decoys.empty()) effectId = decoys[draw(g.seed, "hint", "pick", day) % decoys.size()];
-    }
+    // Real and decoy events are drawn the same way (M2 review P1): a hint only while some event is on, with probability 0.6, one
+    // of the active events' effects at random. The hints cannot tell a decoy by when or how often they come.
+    if (!active.empty() && uniform(g.seed, "hint", "", day) < 0.6) effectId = active[draw(g.seed, "hint", "pick", day) % active.size()];
     if (effectId.empty()) {
-        g.notices.push_back(Notice{day - 1, "聞き込み：手がかりはありませんでした。", false});
+        g.notices.push_back(Notice{day, "聞き込み：手がかりはありませんでした。", false});   // day: this morning (shown as day + 1)
         return CommandReceipt{true, CommandError::None};
     }
     std::string label;
     for (const auto& e : g.data.effects) if (e.id == effectId) label = e.label;
     const std::string text = "聞き込み：「" + label + "」という話を聞きました。仮説の図に加えました。";
     g.obs.hints.push_back(Hint{day, effectId, text});
-    g.notices.push_back(Notice{day - 1, text, false});
+    g.notices.push_back(Notice{day, text, false});
     refreshBeliefs(g);
     return CommandReceipt{true, CommandError::None};
 }

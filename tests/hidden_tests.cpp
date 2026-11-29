@@ -92,16 +92,17 @@ TEST_CASE("testHiddenEventsDeterministic") {
     std::vector<std::string> problems;
     const std::vector<HiddenEventDef> events = loadHiddenEvents(test::assetsDir(), problems);
     CHECK(problems.empty());
-    REQUIRE(events.size() == 2);
-    CHECK(events[0].id < events[1].id);
+    REQUIRE(events.size() == 4);   // the construction and the TV, and two decoys of the inquiry (M2 review P1)
+    for (size_t i = 1; i < events.size(); ++i) CHECK(events[i - 1].id < events[i].id);
     const DataResult loaded = loadGameData(test::assetsDir());
     const std::string problem = loaded.problems.empty() ? std::string("the data is valid") : loaded.problems.front();
     REQUIRE_MESSAGE(loaded.ok(), problem);
     const HiddenEventDef* fixed = nullptr;
     const HiddenEventDef* chance = nullptr;
     for (const HiddenEventDef& event : events) {
-        if (event.from >= 0) fixed = &event;
-        else chance = &event;
+        if (event.id == "hid_construction") fixed = &event;
+        if (event.id == "hid_tv") chance = &event;
+        CHECK(event.decoy == (event.id == "hid_parking" || event.id == "hid_school"));
     }
     REQUIRE(fixed != nullptr);
     REQUIRE(chance != nullptr);
@@ -190,12 +191,15 @@ TEST_CASE("testHiddenEventsDeterministic") {
     CHECK(problems.empty());
 
     // The decoys never move anything: their true coefficient is 0. The real hidden effects keep their draw.
-    const TrueParams truth = makeTrueParams(loaded.data, kSeed);
-    CHECK(truth.coefs.at("eff_decoy_parking") == 0.0);
-    CHECK(truth.coefs.at("eff_decoy_school") == 0.0);
+    TrueParams truth = makeTrueParams(loaded.data, kSeed);
+    std::vector<std::string> eventProblems;
+    zeroDecoys(truth, loadHiddenEvents(sm::test::assetsDir(), eventProblems));
+    REQUIRE(eventProblems.empty());
+    CHECK(truth.coefs.at("eff_parking_visit") == 0.0);
+    CHECK(truth.coefs.at("eff_school_cat") == 0.0);
     CHECK(truth.coefs.at("eff_construction_visit") != 0.0);
     CHECK(truth.coefs.at("eff_tv_util") != 0.0);
-    CHECK(truth.coefs == makeTrueParams(loaded.data, kSeed).coefs);
+    CHECK(makeTrueParams(loaded.data, kSeed).coefs == makeTrueParams(loaded.data, kSeed).coefs);
 
     // The record leaves the hidden causes out (observe/record.cpp): the day's table of the world has them, the ObsLog not.
     DayResult result;

@@ -8,6 +8,7 @@
 #include "sim/autoplay.h"
 #include "sim/public.h"
 #include "test_paths.h"
+#include "world/hidden.h"
 
 using namespace sm;
 
@@ -38,7 +39,14 @@ TEST_CASE("testHiddenNeverObserved") {
     for (const auto& c : observations(*g).causes)
         for (const auto& [key, value] : c.causes) CHECK(key.rfind("hidden.", 0) == std::string::npos);
     std::vector<std::string> revealed;
-    for (const auto& h : observations(*g).hints) revealed.push_back(h.effectId);
+    std::vector<std::string> eventProblems;
+    const auto events = loadHiddenEvents(test::assetsDir(), eventProblems);
+    for (const auto& h : observations(*g).hints) {
+        revealed.push_back(h.effectId);
+        // M2 review P1: a hint comes only while its event is on, the same rule for real and decoy events.
+        const auto active = activeHiddenEffects(events, 9, h.day);
+        CHECK(std::find(active.begin(), active.end(), h.effectId) != active.end());
+    }
     for (const auto& row : beliefs(*g).rows) {
         const EffectDef* e = nullptr;
         for (const auto& d : data.effects) if (d.id == row.effectId) e = &d;
@@ -54,19 +62,21 @@ TEST_CASE("testHiddenNeverObserved") {
     CHECK(observations(*basic).hints.empty());
 }
 
-// S (tasks/m2): a causal game saved with a running experiment, hints and an adopted estimate resumes to the same state.
+// S (tasks/m2; M2 review P1): a causal game saved inside the construction's window (days 40..70) with a hint, a finished and
+// adopted experiment and a running one resumes to the same state, the same beliefs (made again from the hints and the adopted
+// estimates) and the same experiment result, also after the window ends.
 TEST_CASE("testCausalSaveResume") {
     const GameData& data = causalData();
     auto g = newGame(data, 13, GameMode::Causal);
+    for (int i = 0; i < 30; ++i) morningAndDay(*g, 13);
     ExperimentPlan first;
     first.productId = data.products.front().id;
     first.testPrice = static_cast<long long>(data.products.front().basePrice * 0.8);
-    first.days = 8;   // k = 3 (intercept, treatment, one covariate): at least k + 5 = 8 days
+    first.days = 10;
     first.covariates = {"cal.weekend"};
     REQUIRE(startExperiment(*g, first).accepted);
     CHECK(startExperiment(*g, first).error == CommandError::Locked);   // one at a time
-    CHECK(setPrice(*g, first.productId, data.products.front().basePrice).error == CommandError::Locked);
-    for (int i = 0; i < 9; ++i) morningAndDay(*g, 13);
+    for (int i = 0; i < 11; ++i) morningAndDay(*g, 13);
     REQUIRE(experimentFinished(*g, "exp1"));
     adoptEstimate(*g, "exp1");
     ExperimentPlan second = first;
@@ -74,7 +84,8 @@ TEST_CASE("testCausalSaveResume") {
     second.testPrice = static_cast<long long>(data.products[1].basePrice * 1.2);
     second.days = 14;
     REQUIRE(startExperiment(*g, second).accepted);
-    for (int i = 0; i < 3; ++i) morningAndDay(*g, 13);
+    for (int i = 0; i < 4; ++i) morningAndDay(*g, 13);
+    REQUIRE(visibleStore(*g).day >= 40);
     std::string error;
     const std::string file = causalTemp("causal.json");
     REQUIRE(saveGame(*g, file, error));
@@ -82,9 +93,21 @@ TEST_CASE("testCausalSaveResume") {
     REQUIRE_MESSAGE(b, error);
     CHECK(gameMode(*b) == GameMode::Causal);
     CHECK(stateHash(*b) == stateHash(*g));
-    for (int i = 0; i < 15; ++i) { morningAndDay(*g, 13); morningAndDay(*b, 13); }
+    const auto sameBeliefs = [](const Beliefs& x, const Beliefs& y) {
+        if (x.rows.size() != y.rows.size()) return false;
+        for (size_t i = 0; i < x.rows.size(); ++i)
+            if (x.rows[i].effectId != y.rows[i].effectId || x.rows[i].mean != y.rows[i].mean || x.rows[i].sd != y.rows[i].sd ||
+                x.rows[i].evidence != y.rows[i].evidence) return false;
+        return true;
+    };
+    CHECK(sameBeliefs(beliefs(*b), beliefs(*g)));
+    const ExperimentResult ra = experimentResult(*g, "exp1"), rb = experimentResult(*b, "exp1");
+    CHECK(ra.ok == rb.ok);
+    CHECK(ra.tau == rb.tau);
+    CHECK(ra.se == rb.se);
+    for (int i = 0; i < 35; ++i) { morningAndDay(*g, 13); morningAndDay(*b, 13); }   // past the window's end
     CHECK(stateHash(*b) == stateHash(*g));
-    CHECK(adoptedEvidence(*b).size() == adoptedEvidence(*g).size());
+    CHECK(sameBeliefs(beliefs(*b), beliefs(*g)));
 }
 
 // R (tasks/m2 boundaries; independent review P1): the causal commands' limits in one table, and G for the price coming back after
