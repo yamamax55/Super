@@ -59,6 +59,13 @@ TEST_CASE("testDataValidationCollectsAll") {
         CHECK(lists(farProblems, last + "unknown policy \"dance\""));
         CHECK(lists(farProblems, last + "minIndex must be within 1..its first index (1000)"));
         CHECK(lists(farProblems, last + "openDay must be 0 or more"));
+        // The seasons (tasks/m3-season): their problems are collected with the others.
+        far = result.data;
+        REQUIRE_FALSE(far.seasons.events.empty());
+        far.seasons.events.front().from.month = 13;
+        farProblems = sm::validateGameData(far);
+        REQUIRE(farProblems.size() == 1u);
+        CHECK(farProblems.front().rfind("seasons.json: event '" + far.seasons.events.front().id + "'", 0) == 0);
         far = result.data;
         far.store.outsideAttraction = -3.0;     // less than the competitors alone weigh: nothing left for staying home
         farProblems = sm::validateGameData(far);

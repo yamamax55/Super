@@ -8,6 +8,7 @@
 #include <vector>
 #include "core/calendar.h"
 #include "core/competitor_def.h"
+#include "core/seasons.h"
 
 namespace sm {
 
@@ -101,6 +102,7 @@ struct GameData {
     Calendar calendar;
     ScenarioDef scenario;                  // scenarios.json: the first scenario (one for now)
     std::vector<CompetitorDef> competitors;   // competitors.json, id order: their price tables (tasks/m1-compprice)
+    SeasonData seasons;                    // seasons.json: the categories' months and the yearly events (tasks/m3-season)
     std::string rulesFingerprint;          // 16 hex digits (docs/detail-save-data.md section 3.2)
     std::string assetsDir;                 // where it was read from (sim/ reads events.json from it in the causal mode)
 
