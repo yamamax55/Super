@@ -13,3 +13,6 @@
 
 ## 次の一手
 - PR #14 のマージの後に移して PR、Actions、独立レビュー（Sonnet）。
+
+## 手順への反映
+- レビューの本文を保存するとき `reviews/` が無くて書けなかったのが2回続いた（m1-compprice・m3-season）。`.claude/skills/dev-cycle/SKILL.md` の手順4.3 に「書く前に `mkdir -p`、書いた後に有ることを確かめる」を足した。
