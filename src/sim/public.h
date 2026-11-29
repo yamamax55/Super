@@ -71,6 +71,15 @@ std::vector<MonthResult> monthResults(const Game& game);
 // The month not closed yet, so far; days 0 on its first morning.
 struct MonthSoFar { int year = 0, month = 0; LedgerTotals totals; GoalCheck check; };
 MonthSoFar monthSoFar(const Game& game);
+// The first morning's guidance (docs/detail-ui.md U5, tasks/m1-guide). The cards are seen on day 0 only, until closed; a card
+// is done when a command of its kind went through or its own button was pressed. Nothing forces them: any can be skipped.
+struct GuideCard { std::string title, body, open; bool done = false; };
+struct GuideView { bool visible = false; std::vector<GuideCard> cards; };
+GuideView guide(const Game& game);
+// 「見た」「今日はこのままでよい」: marks the card done. BadValue outside the cards, Locked when the cards are not seen.
+CommandReceipt acknowledgeGuide(Game& game, int step);
+// 「導きを閉じる」. Locked when the cards are not seen.
+CommandReceipt closeGuide(Game& game);
 // The first day of the week a flyer planned today would run: the next Monday after today.
 int nextFlyerStart(const Game& game);
 // What a flyer to these districts costs (0 for an unknown one).
