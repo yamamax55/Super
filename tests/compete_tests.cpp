@@ -130,3 +130,33 @@ TEST_CASE("testRivalsInTheWorld") {
     for (const WhyPart& part : why.parts) openingPart = openingPart || (part.effectId == "comp.open" && part.logContribution < 0.0);
     CHECK(openingPart);
 }
+
+// R (tasks/m3-close): a store that closes is open the day before its closeDay and not from it on; the day's causes say so,
+// and our visitors come back from it. A closeDay not after openDay is a data problem.
+TEST_CASE("testRivalClosing") {
+    const GameData& data = competeData();
+    const CompetitorDef* c04 = nullptr;
+    for (const CompetitorDef& k : data.competitors) if (k.id == "c04") c04 = &k;
+    REQUIRE(c04 != nullptr);
+    REQUIRE(c04->closeDay == 300);
+    CHECK(rivalOpen(*c04, 299));
+    CHECK_FALSE(rivalOpen(*c04, 300));
+    CHECK_FALSE(rivalOpen(*c04, 400));
+    WorldState before, after;
+    before.day = 299;
+    after.day = 300;
+    const Causes open = dayCauses(data, before, Weather{}), closed = dayCauses(data, after, Weather{});
+    CHECK(open.at("comp.open[c04]") == 1.0);
+    CHECK(closed.at("comp.open[c04]") == 0.0);
+    // c04 is nearest to the station: our station visitors rise when it closes (the other causes are kept as they were).
+    Causes same = open;
+    same["comp.open[c04]"] = 0.0;
+    const Coefs coefs;
+    CHECK(expectedVisits(data, coefs, same, "young_single", "station", 1) > expectedVisits(data, coefs, open, "young_single", "station", 1));
+
+    GameData broken = data;
+    for (CompetitorDef& k : broken.competitors) if (k.id == "c04") k.closeDay = 0;
+    bool problem = false;
+    for (const std::string& p : validateGameData(broken)) problem = problem || p == "competitor \"c04\": closeDay must come after openDay";
+    CHECK(problem);
+}

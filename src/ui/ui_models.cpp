@@ -160,7 +160,10 @@ CompetitorTable competitorTable(const GameData& data, const VisibleStore& store,
         const auto view = store.rivals.find(competitor.id);
         const RivalView rival = view != store.rivals.end() ? view->second : RivalView{startIndexPermille(competitor), "", true};
         column.open = rival.open;
-        if (!rival.open) {
+        if (!rival.open && competitor.closeDay >= 0 && store.day >= competitor.closeDay) {   // tasks/m3-close
+            const Date closed = dateOfDay(data.calendar, competitor.closeDay);
+            column.week = std::to_string(closed.month) + "/" + std::to_string(closed.day) + " に閉店";
+        } else if (!rival.open) {
             const Date opens = dateOfDay(data.calendar, competitor.openDay);
             column.week = std::to_string(opens.month) + "/" + std::to_string(opens.day) + " に開店";
         } else {

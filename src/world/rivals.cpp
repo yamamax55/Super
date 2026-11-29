@@ -21,7 +21,7 @@ std::vector<std::string> soldCategoryIds(const CompetitorDef& competitor, const 
 }  // namespace
 
 bool rivalOpen(const CompetitorDef& competitor, int day) {
-    return day >= competitor.openDay;
+    return day >= competitor.openDay && (competitor.closeDay < 0 || day < competitor.closeDay);
 }
 
 RivalState decideRival(const CompetitorDef& competitor, const RivalState& now, const RivalInputs& inputs,

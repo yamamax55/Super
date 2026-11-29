@@ -100,6 +100,8 @@ std::vector<std::string> competitorShareProblems(const GameData& data) {
             problems.push_back(problemStart(competitor) + "minIndex must be within 1..its first index (" + std::to_string(first) + ")");
         }
         if (competitor.openDay < 0) problems.push_back(problemStart(competitor) + "openDay must be 0 or more");
+        if (competitor.closeDay >= 0 && competitor.closeDay <= competitor.openDay)   // tasks/m3-close
+            problems.push_back(problemStart(competitor) + "closeDay must come after openDay");
         for (const DistrictDef& district : data.districts) {
             const auto km = competitor.districtKm.find(district.id);
             if (km == competitor.districtKm.end()) {
