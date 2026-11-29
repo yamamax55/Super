@@ -354,8 +354,8 @@ public:
             const CompetitorTable table = competitorTable(data_, visibleStore(*game_), "beverage");
             int cheaper = 0;
             for (const CompetitorPriceRow& row : table.rows) cheaper += row.cheaperStores;
-            if (table.columns.size() != 5u || table.rows.empty() || cheaper == 0)
-                problems.push_back("competitors-day1: the table has not five stores, no product or no price below ours");
+            if (table.columns.size() != data_.competitors.size() || table.rows.empty() || cheaper == 0)
+                problems.push_back("competitors-day1: the table has not every store, no product or no price below ours");
         }
         if (assort) {
             const VisibleStore store = visibleStore(*game_);
