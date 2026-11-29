@@ -1,6 +1,7 @@
 #include "vendor/doctest/doctest.h"
 #include "core/supply.h"
 #include <cmath>
+#include <filesystem>
 #include "sim/autoplay.h"
 #include "sim/public.h"
 #include "test_paths.h"
@@ -255,6 +256,25 @@ TEST_CASE("testSupplyInTheWorld") {
     CHECK(sm::placeOrder(*g, rice->id, 24).error == sm::CommandError::NoSupply);
     REQUIRE(sm::placeOrder(*g, rice->id, 24, "s06").accepted);
     CHECK(sm::visibleStore(*g).orders.back().unitCost == std::llround(3980.0 * 0.85 * 1.04));
+    // S (m3-supply review P1): a save holding an order from the second supplier and lots bought at the risen cost resumes the
+    // same, and the order keeps its supplier and cost.
+    std::string error;
+    const auto dir = std::filesystem::path(sm::test::repoDir()) / "work" / "tests-tmp";
+    std::filesystem::create_directories(dir);
+    const std::string file = (dir / "supply.json").string();
+    REQUIRE(sm::saveGame(*g, file, error));
+    auto b = sm::loadGame(data, file, error);
+    REQUIRE_MESSAGE(b, error);
+    CHECK(sm::stateHash(*b) == sm::stateHash(*g));
+    CHECK(sm::visibleStore(*b).orders.back().supplierId == "s06");
+    CHECK(sm::visibleStore(*b).orders.back().unitCost == std::llround(3980.0 * 0.85 * 1.04));
+    for (int i = 0; i < 3; ++i) {
+        sm::autoMorning(*g, false, 41);
+        sm::advance(*g, sm::AdvanceMode::OneDay);
+        sm::autoMorning(*b, false, 41);
+        sm::advance(*b, sm::AdvanceMode::OneDay);
+    }
+    CHECK(sm::stateHash(*b) == sm::stateHash(*g));
     sm::autoMorning(*g, false, 41);
     bool fromS03 = false;
     // s03 takes 2 days: an order arriving on day 202 or later was placed during the stockout (day 199's arrive on day 201).

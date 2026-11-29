@@ -29,3 +29,5 @@
 | B23 | 2026-11-29 | `ui_app_view.cpp` の `drawFlyer` の説明のコメントが `drawCompetitors` の上に残っている | 1×1＝1 | tasks/m1-compprice/checks.md | 未 |
 | B24 | 2026-11-29 | 競合の重みの和が `exp(outsideAttraction)` にほぼ等しいデータでは、「家で済ませる」の重みが桁落ちし、初めの割合が M1 と 1e-12 を超えてずれうる（今のデータでは起きない） | 1×2＝2 | tasks/m3-compete/checks.md | 未 |
 | B25 | 2026-11-29 | 開店の日の「なぜ？」で、開店（`comp.open`）の分が「その他」に入る（効果でないので入れ替えの対象にならない） | 1×3＝3 | tasks/m3-rivals/checks.md | 直した（m3-rivals B2） |
+| B26 | 2026-11-29 | 払った原価が 0 円に丸まった発注は、届くと標準の原価のロットになる（倍率が 1 未満のデータだけ。今のデータでは起きない） | 1×3＝3 | tasks/m3-supply/checks.md | 未 |
+| B27 | 2026-11-29 | 0 日目に始まる仕入れの出来事は知らせが出ない（今の予定は 60 日目から） | 1×2＝2 | tasks/m3-supply/checks.md | 未 |

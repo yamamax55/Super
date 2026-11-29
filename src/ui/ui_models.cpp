@@ -190,6 +190,28 @@ CompetitorTable competitorTable(const GameData& data, const VisibleStore& store,
     return table;
 }
 
+std::size_t supplierIndex(const OrderRow& row, std::size_t wanted) {
+    if (row.choices.empty()) return 0;
+    if (wanted < row.choices.size() && !row.choices[wanted].stopped) return wanted;
+    for (std::size_t i = 0; i < row.choices.size(); ++i)
+        if (!row.choices[i].stopped) return i;
+    return wanted < row.choices.size() ? wanted : 0;
+}
+
+std::size_t nextSupplierIndex(const OrderRow& row, std::size_t current) {
+    for (std::size_t step = 1; step <= row.choices.size(); ++step) {
+        const std::size_t i = (current + step) % row.choices.size();
+        if (!row.choices[i].stopped) return i;
+    }
+    return current;
+}
+
+int suggestFor(const OrderRow& row, const SupplierChoice* supplier) {
+    const int minQty = supplier ? supplier->minQty : row.minQty;
+    if (row.suggest <= 0 || minQty <= 1) return row.suggest;
+    return (row.suggest + minQty - 1) / minQty * minQty;
+}
+
 ShelfUse shelfUse(const GameData& data, const VisibleStore& store, const std::string& categoryId) {
     ShelfUse use;
     const CategoryDef* category = data.category(categoryId);

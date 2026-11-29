@@ -101,6 +101,13 @@ struct OrderRow {
     bool stockoutYesterday = false;
     bool shelved = true;                  // on its category's shelf (tasks/m1-assort)
 };
+// The supplier the orders window uses for the row (m3-supply review P1): the wanted one (an index into choices) unless it has a
+// stockout, else the first without one; all in a stockout (or none): the wanted one, clamped (the game answers NoSupply).
+std::size_t supplierIndex(const OrderRow& row, std::size_t wanted);
+// The next supplier after the current one that has no stockout (wrapping), or the current one when there is none.
+std::size_t nextSupplierIndex(const OrderRow& row, std::size_t current);
+// The suggestion rounded up to a multiple of the supplier's smallest order (m3-supply review P2); 0 stays 0.
+int suggestFor(const OrderRow& row, const SupplierChoice* supplier);
 // Out-of-stock products first, then the empty shelves, then the largest suggestion, then the product id (detail-ui.md U2.4);
 // the products off the shelf last (tasks/m1-assort).
 // suggest (detail-ui.md U-18): the mean units sold over the latest recorded days (at most 7) x (leadDays + 1) - stock -
