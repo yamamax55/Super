@@ -239,6 +239,24 @@ TEST_CASE("testSupplyInTheWorld") {
             sm::advance(*g, sm::AdvanceMode::OneDay);
         }
     };
+    // Save, resume and run both three days: the same state (S, m3-supply reviews).
+    const auto sameAfterResume = [&data](sm::Game& a, const char* name) {
+        std::string error;
+        const auto dir = std::filesystem::path(sm::test::repoDir()) / "work" / "tests-tmp";
+        std::filesystem::create_directories(dir);
+        const std::string file = (dir / name).string();
+        REQUIRE(sm::saveGame(a, file, error));
+        auto b = sm::loadGame(data, file, error);
+        REQUIRE_MESSAGE(b, error);
+        CHECK(sm::stateHash(*b) == sm::stateHash(a));
+        for (int i = 0; i < 3; ++i) {
+            sm::autoMorning(a, false, 41);
+            sm::advance(a, sm::AdvanceMode::OneDay);
+            sm::autoMorning(*b, false, 41);
+            sm::advance(*b, sm::AdvanceMode::OneDay);
+        }
+        CHECK(sm::stateHash(*b) == sm::stateHash(a));
+    };
     // Before the rise, the cost is the standard one; another product's supplier is refused.
     CHECK(sm::placeOrder(*g, cabbage->id, 1, "s03").error == sm::CommandError::BadValue);
     runTo(60);
@@ -251,30 +269,31 @@ TEST_CASE("testSupplyInTheWorld") {
     bool told = false;
     for (const sm::Notice& n : sm::notices(*g)) told = told || (n.day == 60 && n.text.find("値上げ") != std::string::npos);
     CHECK(told);
+    // Day 61: the cabbages bought at the risen cost are on the shelf (s01 brings them the next day). A save then keeps the lots'
+    // cost (m3-supply re-review: the day 200 save below holds no lot of the rise any more).
+    sm::advance(*g, sm::AdvanceMode::OneDay);
+    REQUIRE(sm::visibleStore(*g).day == 61);
+    REQUIRE(sm::visibleStore(*g).stock.at(cabbage->id) >= 10);
+    sameAfterResume(*g, "supply-61.json");
     // The stockout of s03 on day 200: refused there, taken by s06 at its own cost; the automatic orders go to s06.
     runTo(200);
     CHECK(sm::placeOrder(*g, rice->id, 24).error == sm::CommandError::NoSupply);
     REQUIRE(sm::placeOrder(*g, rice->id, 24, "s06").accepted);
     CHECK(sm::visibleStore(*g).orders.back().unitCost == std::llround(3980.0 * 0.85 * 1.04));
-    // S (m3-supply review P1): a save holding an order from the second supplier and lots bought at the risen cost resumes the
-    // same, and the order keeps its supplier and cost.
-    std::string error;
-    const auto dir = std::filesystem::path(sm::test::repoDir()) / "work" / "tests-tmp";
-    std::filesystem::create_directories(dir);
-    const std::string file = (dir / "supply.json").string();
-    REQUIRE(sm::saveGame(*g, file, error));
-    auto b = sm::loadGame(data, file, error);
-    REQUIRE_MESSAGE(b, error);
-    CHECK(sm::stateHash(*b) == sm::stateHash(*g));
-    CHECK(sm::visibleStore(*b).orders.back().supplierId == "s06");
-    CHECK(sm::visibleStore(*b).orders.back().unitCost == std::llround(3980.0 * 0.85 * 1.04));
-    for (int i = 0; i < 3; ++i) {
-        sm::autoMorning(*g, false, 41);
-        sm::advance(*g, sm::AdvanceMode::OneDay);
-        sm::autoMorning(*b, false, 41);
-        sm::advance(*b, sm::AdvanceMode::OneDay);
+    // S (m3-supply review P1): a save holding an order from the second supplier resumes the same, and the order keeps its
+    // supplier and cost.
+    {
+        std::string error;
+        const auto dir = std::filesystem::path(sm::test::repoDir()) / "work" / "tests-tmp";
+        std::filesystem::create_directories(dir);
+        const std::string file = (dir / "supply-200.json").string();
+        REQUIRE(sm::saveGame(*g, file, error));
+        auto b = sm::loadGame(data, file, error);
+        REQUIRE_MESSAGE(b, error);
+        CHECK(sm::visibleStore(*b).orders.back().supplierId == "s06");
+        CHECK(sm::visibleStore(*b).orders.back().unitCost == std::llround(3980.0 * 0.85 * 1.04));
     }
-    CHECK(sm::stateHash(*b) == sm::stateHash(*g));
+    sameAfterResume(*g, "supply-200b.json");
     sm::autoMorning(*g, false, 41);
     bool fromS03 = false;
     // s03 takes 2 days: an order arriving on day 202 or later was placed during the stockout (day 199's arrive on day 201).
