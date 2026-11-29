@@ -1,0 +1,204 @@
+// One day of the true world (docs/detail-world-model.md sections 2.3, 4, 5.1, 6). Called only by sim/.
+#include "world/day.h"
+
+#include <algorithm>
+#include <cmath>
+#include "core/rng.h"
+#include "model/demand.h"
+
+namespace sm {
+
+namespace {
+
+// MVP: the weather place of docs/detail-world-model.md section 3.5's table (the calendar's normals are Tokyo's).
+constexpr const char* kWeatherPlace = "tokyo";
+// MVP: the visitors who pass the registers, as a share of the visitors (what the registers count).
+constexpr double kRegisterShare = 0.9;
+// A rainy day is this much colder than the normal.
+constexpr int kRainCooling = 2;
+
+int roundToInt(double x) { return static_cast<int>(std::llround(x)); }
+
+// The key of a per-band draw: "<a>/<b>/<band>".
+std::string bandKey(const std::string& a, const std::string& b, int band) {
+    return a + "/" + b + "/" + std::to_string(band);
+}
+
+// The product's price tag; its base price when no tag is set.
+Yen priceOf(const WorldState& w, const ProductDef& p) {
+    const auto it = w.prices.find(p.id);
+    return it == w.prices.end() ? p.basePrice : it->second;
+}
+
+// The value under key, or 0 when the key is missing.
+double valueOrZero(const std::map<std::string, double>& values, const std::string& key) {
+    const auto it = values.find(key);
+    return it == values.end() ? 0.0 : it->second;
+}
+
+}  // namespace
+
+Weather weatherOfDay(const GameData& data, std::uint64_t seed, int day) {
+    const int month = dateOfDay(data.calendar, day).month - 1;   // 0 = January
+    Weather weather;
+    weather.rain = uniform(seed, "weather", kWeatherPlace, day) < data.calendar.rainRate[month];
+    weather.maxTemp = roundToInt(data.calendar.tempMean[month]
+                                 + data.calendar.tempSd * normal(seed, "weather2", kWeatherPlace, day));
+    if (weather.rain) weather.maxTemp -= kRainCooling;
+    return weather;
+}
+
+Causes dayCauses(const GameData& data, const WorldState& w, const Weather& weather) {
+    Causes causes;
+    causes["weather.rain"] = weather.rain ? 1.0 : 0.0;
+    causes["weather.temp"] = static_cast<double>(weather.maxTemp - 20);
+    causes["cal.weekend"] = isWeekend(data.calendar, w.day) ? 1.0 : 0.0;
+    causes["cal.payday"] = isPaydayEffect(data.calendar, w.day) ? 1.0 : 0.0;
+
+    // Every price tag over the base price, and their mean: the store's price image.
+    double ratioSum = 0.0;
+    for (const ProductDef& p : data.products) {   // id order
+        const double ratio = static_cast<double>(priceOf(w, p)) / static_cast<double>(p.basePrice);
+        causes["price.ratio[" + p.id + "]"] = ratio;
+        ratioSum += ratio;
+    }
+    causes["price.image"] = data.products.empty() ? 0.0 : ratioSum / static_cast<double>(data.products.size());
+
+    // The shelf's oldest lot of each product: (day - receivedDay) / shelfLifeDays; 0 without an expiry.
+    std::map<std::string, int> oldest;   // productId -> the received day of the oldest lot on the shelf
+    for (const Lot& lot : w.lots) {
+        if (lot.qty <= 0) continue;
+        const auto it = oldest.find(lot.productId);
+        if (it == oldest.end()) oldest[lot.productId] = lot.receivedDay;
+        else if (lot.receivedDay < it->second) it->second = lot.receivedDay;
+    }
+    for (const ProductDef& p : data.products) {   // id order
+        const auto it = oldest.find(p.id);
+        if (it == oldest.end()) continue;   // not on the shelf
+        const double freshness = p.shelfLifeDays > 0
+            ? static_cast<double>(w.day - it->second) / static_cast<double>(p.shelfLifeDays) : 0.0;
+        causes["stock.freshness[" + p.id + "]"] = freshness;
+    }
+    causes["rep.level"] = static_cast<double>(w.reputation) / 1000.0;
+
+    // Yesterday's bands out of stock, over every product's bands of a day.
+    int outBands = 0;
+    for (const auto& item : w.stockoutBandsPrev) outBands += item.second;
+    causes["stock.out_rate"] = data.products.empty() ? 0.0 : static_cast<double>(outBands) / (3.0 * static_cast<double>(data.products.size()));
+    return causes;
+}
+
+void startMorning(const GameData& data, std::uint64_t seed, WorldState& w, DayResult& out) {
+    out = DayResult{};   // the new day's record
+    w.phase = 0;
+    receiveOrders(data, w);
+    out.discards = discardExpired(w);
+    for (const Discard& d : out.discards) out.waste += d.cost;
+    out.weather = weatherOfDay(data, seed, w.day);
+    out.day = w.day;
+}
+
+void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uint64_t seed, WorldState& w, DayResult& out) {
+    runBusinessAndClose(data, truth, seed, w, out, Causes{});
+}
+
+void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uint64_t seed, WorldState& w, DayResult& out,
+                         const Causes& hiddenCauses) {
+    const int day = w.day;
+    out.causes = dayCauses(data, w, out.weather);   // the state at the start of business
+    for (const auto& [key, value] : hiddenCauses) out.causes[key] = value;   // tasks/m2: never observed (observe/record.cpp)
+    const Causes& causes = out.causes;
+    const std::size_t segmentCount = data.segments.size();
+    std::vector<int> visitors(segmentCount, 0);                       // the segment's visitors in the band
+    std::vector<double> buyers(segmentCount, 0.0);                    // the segment's buyers of the category
+    std::vector<std::map<std::string, double>> shares(segmentCount);  // the segment's shares in the category
+    std::vector<const ProductDef*> shelf;                             // the category's products, in id order
+
+    for (int band = 0; band < 3; ++band) {
+        out.customers[band] = 0;
+        if (bandHours(data.store, band) <= 0.0) continue;   // a band of length 0: no visits, no sales
+
+        // Section 4.1: the visitors of every segment from every district.
+        std::int64_t allVisitors = 0;
+        for (std::size_t s = 0; s < segmentCount; ++s) {
+            const SegmentDef& segment = data.segments[s];
+            int count = 0;
+            for (const DistrictDef& district : data.districts) {
+                const double expected = expectedVisits(data, truth.coefs, causes, segment.id, district.id, band);
+                count += poissonDraw(expected, seed, "visit", bandKey(segment.id, district.id, band), day);
+            }
+            visitors[s] = count;
+            allVisitors += count;
+        }
+        out.customers[band] = roundToInt(kRegisterShare * static_cast<double>(allVisitors));
+
+        // Sections 4.2-4.4: the purchases, category by category.
+        for (const CategoryDef& category : data.categories) {
+            shelf.clear();
+            for (const ProductDef& p : data.products) {
+                if (p.category == category.id) shelf.push_back(&p);
+            }
+            if (shelf.empty()) continue;
+
+            // What is on the shelf decides the choice set (section 4.3); what is not there is not chosen.
+            std::map<std::string, bool> inStock;
+            for (const ProductDef* p : shelf) inStock[p->id] = stockOf(w, p->id) > 0;
+            for (std::size_t s = 0; s < segmentCount; ++s) {
+                const SegmentDef& segment = data.segments[s];
+                // Section 4.2: the segment's buyers of the category (an expectation, not rounded).
+                buyers[s] = static_cast<double>(visitors[s]) * categoryRate(data, truth.coefs, causes, segment.id, category.id, band);
+                shares[s] = productShares(data, truth.coefs, causes, segment.id, category.id, inStock);
+            }
+            for (const ProductDef* p : shelf) {   // id order
+                // Section 4.4: the units wanted in the band, summed over the segments.
+                int want = 0;
+                for (std::size_t s = 0; s < segmentCount; ++s) {
+                    const double expected = buyers[s] * valueOrZero(shares[s], p->id) * p->unitsPerBuyer;
+                    want += poissonDraw(expected, seed, "sale", bandKey(data.segments[s].id, p->id, band), day);
+                }
+                // The oldest lots go first. Off the shelf for the whole band, or run dry in it: a stockout.
+                const int stock = stockOf(w, p->id);
+                const bool stockout = stock <= 0 || want > stock;
+                Yen cost = 0;
+                const int sold = takeUnits(w, p->id, stock > 0 ? std::min(want, stock) : 0, cost);
+                if (sold == 0 && !stockout) continue;   // only what sold or ran out is recorded
+                const Yen revenue = static_cast<Yen>(sold) * priceOf(w, *p);
+                ProductSale& sale = out.sales[p->id];
+                sale.sold[band] = sold;
+                sale.stockout[band] = stockout;
+                sale.cost += cost;
+                sale.revenue += revenue;
+                out.cost += cost;
+                out.revenue += revenue;
+            }
+        }
+    }
+
+    // Section 4.6: the reputation's move (the target is the store's: no segment, category, product or band).
+    const double reputationDelta = targetSum(data, truth.coefs, causes, "reputation_delta", "", "", "", 0);
+    w.reputation = std::clamp(w.reputation + roundToInt(1000.0 * reputationDelta), 0, 1000);
+
+    // Tomorrow's causes: today's bands out of stock, per product.
+    w.stockoutBandsPrev.clear();
+    for (const auto& item : out.sales) {
+        int bands = 0;
+        for (int band = 0; band < 3; ++band) {
+            if (item.second.stockout[band]) ++bands;
+        }
+        if (bands > 0) w.stockoutBandsPrev[item.first] = bands;
+    }
+
+    // Section 6: the day's costs and the cash. Labor and utilities follow the opening hours; the rent falls on the
+    // month's last day.
+    double hours = 0.0;
+    for (int band = 0; band < 3; ++band) hours += bandHours(data.store, band);
+    out.labor = roundToInt(static_cast<double>(data.store.laborPerHour) * hours);
+    out.utilities = roundToInt(static_cast<double>(data.store.utilitiesPerHour) * hours);
+    out.rent = dateOfDay(data.calendar, day + 1).month != dateOfDay(data.calendar, day).month ? data.store.rentPerMonth : 0;
+    w.cash += out.revenue - out.labor - out.utilities - out.rent;
+    if (w.cash < 0) w.gameOver = true;
+    w.day = day + 1;
+    w.phase = 0;
+}
+
+}  // namespace sm

@@ -1,0 +1,74 @@
+﻿#pragma once
+// The game's data read from assets/*.json (docs/detail-save-data.md section 2). MVP scope (tasks/mvp/task.md): one store, no
+// competitors' AI, no flyers, no staff detail, no experiments.
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+#include "core/calendar.h"
+
+namespace sm {
+
+using Yen = std::int64_t;
+
+struct ProductDef {
+    std::string id;          // "u_001"
+    std::string jan;         // may be empty
+    std::string name, maker, size;   // UTF-8
+    std::string category;    // category id
+    Yen basePrice = 0;       // yen
+    double costRate = 0.7;   // 0..1
+    int shelfLifeDays = 0;   // 0: no expiry
+    std::string supplier;
+    double unitsPerBuyer = 1.0;   // q
+    double baseUtility = 0.0;
+};
+struct CategoryDef { std::string id, label; double u0 = 0.0; };   // u0: the "do not buy" utility
+struct SupplierDef { std::string id, label; int leadDays = 1; int minQty = 1; };
+struct SegmentDef {
+    std::string id, label;
+    double priceSens = 1.0;                       // multiplies eff_price_util
+    double baseVisit[3] = {0.0, 0.0, 0.0};        // log visits per household-hour, by band
+    std::map<std::string, double> baseCategory;   // category id -> log rate of buying the category
+};
+struct DistrictDef { std::string id, label; std::map<std::string, double> households; };   // segment id -> households
+struct EffectDef {
+    std::string id, target, source, form, label;  // target: visit_rate | store_attraction | category_rate | utility | reputation_delta
+    std::vector<std::string> scopeSegments, scopeCategories, scopeBands;   // empty or "*": all
+    double priorMean = 0.0, priorSd = 0.0;
+    double ref = 1.0, scale = 1.0, line = 0.0;   // log / saturate / threshold
+    bool observable = true;
+};
+struct StoreDef {
+    Yen startCash = 0, rentPerMonth = 0, utilitiesPerHour = 0, laborPerHour = 0;
+    int openMinute = 9 * 60, closeMinute = 21 * 60;   // band lengths: morning [open, 12:00), afternoon 12-17, evening [17:00, close)
+    double baseAttraction = 0.0, outsideAttraction = 0.0;
+    int startReputation = 500;   // 0..1000
+    double minPriceRatio = 0.3, maxPriceRatio = 3.0;
+};
+
+struct GameData {
+    std::vector<ProductDef> products;      // id order
+    std::vector<CategoryDef> categories;   // id order
+    std::vector<SupplierDef> suppliers;
+    std::vector<SegmentDef> segments;      // id order
+    std::vector<DistrictDef> districts;    // id order
+    std::vector<EffectDef> effects;        // id order
+    StoreDef store;
+    Calendar calendar;
+    std::string rulesFingerprint;          // 16 hex digits (docs/detail-save-data.md section 3.2)
+    std::string assetsDir;                 // where it was read from (sim/ reads events.json from it in the causal mode)
+
+    const ProductDef* product(const std::string& id) const;
+    const CategoryDef* category(const std::string& id) const;
+    const SupplierDef* supplier(const std::string& id) const;
+};
+
+struct DataResult { GameData data; std::vector<std::string> problems; bool ok() const { return problems.empty(); } };
+// Reads products.json, store.json, town.json, effects.json and calendar.json from dir, sorts by id, validates everything
+// (docs/detail-save-data.md section 2.2) and collects all problems. The fingerprint is FNV-1a 64 of those files in name order with
+// line ends normalized to LF.
+DataResult loadGameData(const std::string& dir);
+std::vector<std::string> validateGameData(const GameData& data);
+
+}  // namespace sm

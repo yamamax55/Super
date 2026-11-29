@@ -1,0 +1,102 @@
+name: check
+
+# 2026-11-28 のユーザーの指示「Git hub actionを使って」。Windows でしか動かないビルド・テスト・preview を
+# GitHub Actions の Windows の実行環境で確かめる（AGENTS.md §2、構成の詳細設計 §4）。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Markdown files
+        run: python3 scripts/check_docs.py
+      - name: Check the include directions
+        run: python3 scripts/check_layers.py
+
+  logic-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the logic tests with g++
+        run: scripts/test-linux.sh
+
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the game
+        shell: pwsh
+        run: ./src/build-app.ps1
+      - name: Run the tests
+        shell: pwsh
+        run: ./tests/run.ps1
+      - name: Headless, 365 days, 20 seeds
+        if: hashFiles('src/sim/*.cpp') != ''
+        shell: pwsh
+        run: |
+          $failed = @()
+          foreach ($seed in 1..20) {
+            $out = Join-Path $PWD.Path "work/headless/s$seed"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            $mode = if ($seed % 2 -eq 0) { 'causal' } else { 'basic' }   # tasks/m2: both modes
+            $p = Start-Process -FilePath ./outputs/super.exe -ArgumentList "--headless --days 365 --seed $seed --mode $mode --out `"$out`"" -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$out/stdout.log"
+            Get-Content "$out/stdout.log"
+            if ($p.ExitCode -ne 0) { $failed += "seed $seed exited $($p.ExitCode)" }
+          }
+          if ($failed.Count) { throw ($failed -join '; ') }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: headless-${{ github.run_id }}-${{ github.run_attempt }}
+          path: work/headless/
+          if-no-files-found: ignore
+      - name: Capture the scenes
+        shell: pwsh
+        run: |
+          $failed = @()
+          $scenes = @(Get-Content scripts/scenes.txt | Where-Object { $_ -and -not $_.StartsWith('#') })
+          foreach ($scene in $scenes) {
+            ./scripts/run-preview.ps1 -Name $scene -TimeoutSeconds 600
+            if ($LASTEXITCODE -ne 0) { $failed += "$scene exited $LASTEXITCODE" }
+          }
+          ./scripts/run-preview.ps1 -Name no-such-scene
+          if ($LASTEXITCODE -ne 2) { $failed += "an unknown scene exited $LASTEXITCODE (expected 2)" }
+          if ($failed.Count) { throw ($failed -join '; ') }
+          exit 0
+      # The commander looks at the PNGs (CLAUDE.md) but cannot download artifacts from the cloud session, so the latest
+      # PNGs are also put on the ci-previews branch (one commit, replaced each run) for `git fetch`.
+      - name: Publish the PNGs to the ci-previews branch
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        shell: pwsh
+        run: |
+          $pub = Join-Path $env:RUNNER_TEMP 'previews'
+          New-Item -ItemType Directory -Force $pub | Out-Null
+          $pngs = @(Get-ChildItem work/preview -Recurse -Filter *.png -ErrorAction SilentlyContinue)
+          if ($pngs.Count -eq 0) { Write-Output 'No PNG: the ci-previews branch is left as it was.'; exit 0 }
+          $pngs | Copy-Item -Destination $pub
+          Set-Content (Join-Path $pub 'SOURCE.txt') "sha=${{ github.sha }} run=${{ github.run_id }}"
+          Set-Location $pub
+          git init -q -b ci-previews
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "Previews of ${{ github.sha }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:ci-previews
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: work/preview/
+          if-no-files-found: warn
