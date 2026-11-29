@@ -991,7 +991,7 @@ private:
                 ImGui::EndCombo();
             }
             ImGui::SameLine();
-            ImGui::TextDisabled("近くの5店の値段（棚にある商品。自店より安い値段は色つき）");
+            ImGui::TextDisabled("近くの店の今週の値段（棚にある商品。自店より安い値段は色つき、「特」は今週の特売）");
             const CompetitorTable table = competitorTable(data_, store, competitorsCategory_);
             const int columns = 2 + static_cast<int>(table.columns.size());
             const ImVec2 avail = ImGui::GetContentRegionAvail();
@@ -1012,16 +1012,24 @@ private:
                     ImGui::TextUnformatted(row.name.c_str());
                     ImGui::TableNextColumn();
                     ImGui::TextUnformatted(yenText(row.ours).c_str());
-                    for (const Yen price : row.prices) {
+                    for (std::size_t k = 0; k < row.prices.size(); ++k) {
+                        const Yen price = row.prices[k];
+                        // 「特」 after the price: the store holds a sale on the category this week (tasks/m3-rivals B2).
+                        const std::string text = price > 0 ? yenText(price) + (row.onSale[k] ? " 特" : "") : std::string();
                         ImGui::TableNextColumn();
                         if (price <= 0) ImGui::TextDisabled("－");
-                        else if (price < row.ours) ImGui::TextColored(cheaper, "%s", yenText(price).c_str());
-                        else ImGui::TextUnformatted(yenText(price).c_str());
+                        else if (price < row.ours) ImGui::TextColored(cheaper, "%s", text.c_str());
+                        else ImGui::TextUnformatted(text.c_str());
                     }
                 }
                 ImGui::EndTable();
             }
-            for (const CompetitorColumn& column : table.columns) ImGui::TextDisabled("%s：%s", column.name.c_str(), column.strategy.c_str());
+            // Each store's week, then its way (the strategy) in a tooltip (tasks/m3-rivals B2).
+            for (const CompetitorColumn& column : table.columns) {
+                if (column.open) ImGui::Text("%s：%s", column.name.c_str(), column.week.c_str());
+                else ImGui::TextDisabled("%s：%s", column.name.c_str(), column.week.c_str());
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", column.strategy.c_str());
+            }
         }
         ImGui::End();
     }

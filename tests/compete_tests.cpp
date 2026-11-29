@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 
+#include "belief/why.h"
 #include "model/demand.h"
 #include "sim/autoplay.h"
 #include "sim/public.h"
@@ -121,4 +122,11 @@ TEST_CASE("testRivalsInTheWorld") {
     const Coefs coefs{{"eff_comp_price_attr", -2.0}};
     CHECK(expectedVisits(data, coefs, observations(*g).causes[150].causes, "young_single", "station", 1)
           < expectedVisits(data, coefs, closed, "young_single", "station", 1));
+    // G (bug list B25, m3-rivals B2): 「なぜ？」 of the customers on the opening day shows the opening as a part of its own, and
+    // a lowering one, instead of leaving it in 「その他」.
+    const WhyResult why = explainCustomers(data, beliefs(*g), observations(*g), 150);
+    REQUIRE(why.available);
+    bool openingPart = false;
+    for (const WhyPart& part : why.parts) openingPart = openingPart || (part.effectId == "comp.open" && part.logContribution < 0.0);
+    CHECK(openingPart);
 }

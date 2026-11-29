@@ -90,6 +90,25 @@ bool split(WhyResult& out, const GameData& data, const std::vector<EffectUse>& u
         parts.push_back(WhyPart{use.effect->id, use.effect->label, part});
         total += part;
     }
+    // The competitors' openings (tasks/m3-rivals B2, bug list B25): comp.open is no effect's source, so no swap above reaches
+    // it; it takes the day's values last, as one part.
+    bool opened = false;
+    for (const auto& [key, value] : now) {
+        if (key.rfind("comp.open[", 0) != 0) continue;
+        const auto before = x.find(key);
+        if (before != x.end() && before->second == value) continue;
+        x[key] = value;
+        opened = true;
+    }
+    if (opened) {
+        const double lnAfter = std::log(f(swapped, x));
+        if (!std::isfinite(lnAfter)) return false;
+        const double part = lnAfter - lnBefore;
+        if (part != 0.0) {
+            parts.push_back(WhyPart{"comp.open", "近くの店の開店", part});
+            total += part;
+        }
+    }
     out.parts = std::move(parts);
     out.logOther = std::log(out.now / out.previous) - total;
     return true;

@@ -155,7 +155,20 @@ CompetitorTable competitorTable(const GameData& data, const VisibleStore& store,
     for (const CompetitorDef& competitor : data.competitors) {
         char distance[32];
         std::snprintf(distance, sizeof distance, "%.1fkm", competitor.distanceKm);
-        table.columns.push_back(CompetitorColumn{competitor.name, distance, competitor.strategy});
+        CompetitorColumn column{competitor.name, distance, competitor.strategy, "", true};
+        const auto view = store.rivals.find(competitor.id);
+        const RivalView rival = view != store.rivals.end() ? view->second : RivalView{startIndexPermille(competitor), "", true};
+        column.open = rival.open;
+        if (!rival.open) {
+            const Date opens = dateOfDay(data.calendar, competitor.openDay);
+            column.week = std::to_string(opens.month) + "/" + std::to_string(opens.day) + " に開店";
+        } else {
+            const CategoryDef* sale = rival.saleCategory.empty() ? nullptr : data.category(rival.saleCategory);
+            char index[48];
+            std::snprintf(index, sizeof index, "値段の指数 %.2f", static_cast<double>(rival.indexPermille) / 1000.0);
+            column.week = (sale ? "今週 " + sale->label + "の特売・" : std::string("今週は特売なし・")) + index;
+        }
+        table.columns.push_back(column);
     }
     for (const ProductDef& product : data.products) {
         if (product.category != categoryId || store.offShelf.count(product.id) != 0) continue;
@@ -164,8 +177,11 @@ CompetitorTable competitorTable(const GameData& data, const VisibleStore& store,
         row.name = shownName(product);
         row.ours = priceOf(store, product.basePrice, product.id);
         for (const CompetitorDef& competitor : data.competitors) {
-            const Yen price = competitorPrice(competitor, product);
+            const auto view = store.rivals.find(competitor.id);
+            const RivalView rival = view != store.rivals.end() ? view->second : RivalView{startIndexPermille(competitor), "", true};
+            const Yen price = rival.open ? competitorPriceAt(competitor, product, rival.indexPermille) : 0;
             row.prices.push_back(price);
+            row.onSale.push_back(rival.open && rival.saleCategory == product.category);
             if (price > 0 && price < row.ours) ++row.cheaperStores;
         }
         table.rows.push_back(std::move(row));
