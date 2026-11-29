@@ -269,9 +269,10 @@ sold[p,b] = min(want[p,b], stock[p])
 | eff_fresh_rep | reputation_delta | 鮮度の平均 | linear | −0.002, 0.001 | 〇 |
 | eff_construction_visit | visit_rate（地区 east） | hidden.construction[east] | linear | −0.25, 0.08 | ✕（M2 から） |
 | eff_tv_util | utility（その商品） | hidden.tv[p] | linear | 0.8, 0.3 | ✕（M2 から） |
-| eff_decoy_* | （手がかりの外れの候補。係数 0 に固定。prior は本物と同じ形） | hidden.decoy_* | linear | 0, 0（隠れた係数は常に 0） | ✕（M2 から） |
+| eff_parking_visit | visit_rate | hidden.parking | linear | −0.2, 0.1（囮。本当の係数は 0） | ✕（M2 から） |
+| eff_school_cat | category_rate（snack） | hidden.school | linear | 0.3, 0.1（囮。本当の係数は 0） | ✕（M2 から） |
 
-隠れた効果の行（✕）は、データには M1 から置くが、`events.json` の隠れた出来事は M2 から起こす（基本設計 B10）。
+隠れた効果の行（✕）は、データには M1 から置くが、囮かどうかは `events.json` の `decoy: true` だけに書き、効果の表の ID や形では分けない（真の世界の側が係数を 0 にする）。`events.json` の隠れた出来事は M2 から起こす（基本設計 B10）。
 
 ## 9 試験の骨組み（M1）
 

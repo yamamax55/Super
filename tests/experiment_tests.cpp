@@ -151,6 +151,15 @@ TEST_CASE("testExperimentFindsPriceEffect") {
     CHECK(lists(uneven.warnings, kRainSkewed));
     // Not one day on record: nothing is analysed.
     CHECK_FALSE(analyseExperiment(skewed, ObsLog{}, 0).ok);
+    // G (M2 reviews: 2 x 4 = 8 and 2 x 6 = 12): the same units sold on every day, none or 3, has no spread and gives no
+    // estimate to adopt; one day different gives one again.
+    for (const int units : {0, 3}) {
+        ObsLog flat = rainLog(rain);
+        for (ProductDay& product : flat.products) product.sold[0] = units;
+        CHECK_FALSE(analyseExperiment(skewed, flat, 0).ok);
+        flat.products[5].sold[0] = units + 1;
+        CHECK(analyseExperiment(skewed, flat, 0).ok);
+    }
 
     // (d) The real game. The experiment starts on day 0 at 1.5 x the price for 28 days, rain and the weekend as covariates:
     // by lottery in one game and by turns in another, both started with the game's command. A basic game (no hidden event

@@ -78,7 +78,7 @@ TEST_CASE("testCausalSaveResume") {
     CHECK(startExperiment(*g, first).error == CommandError::Locked);   // one at a time
     for (int i = 0; i < 11; ++i) morningAndDay(*g, 13);
     REQUIRE(experimentFinished(*g, "exp1"));
-    adoptEstimate(*g, "exp1");
+    REQUIRE(adoptEstimate(*g, "exp1").accepted);   // the beliefs are made again from an adopted estimate (re-review P1)
     ExperimentPlan second = first;
     second.productId = data.products[1].id;
     second.testPrice = static_cast<long long>(data.products[1].basePrice * 1.2);
@@ -86,6 +86,7 @@ TEST_CASE("testCausalSaveResume") {
     REQUIRE(startExperiment(*g, second).accepted);
     for (int i = 0; i < 4; ++i) morningAndDay(*g, 13);
     REQUIRE(visibleStore(*g).day >= 40);
+    REQUIRE_FALSE(observations(*g).hints.empty());   // ... and from a hint
     std::string error;
     const std::string file = causalTemp("causal.json");
     REQUIRE(saveGame(*g, file, error));
@@ -108,6 +109,16 @@ TEST_CASE("testCausalSaveResume") {
     for (int i = 0; i < 35; ++i) { morningAndDay(*g, 13); morningAndDay(*b, 13); }   // past the window's end
     CHECK(stateHash(*b) == stateHash(*g));
     CHECK(sameBeliefs(beliefs(*b), beliefs(*g)));
+
+    // Saved again before the parking decoy's window (days 120..150): its true coefficient of 0 is set again on loading, else
+    // the sales of the resumed game differ inside the window (re-review P1).
+    for (int i = 0; i < 100 && visibleStore(*g).day < 118; ++i) morningAndDay(*g, 13);
+    REQUIRE(visibleStore(*g).day == 118);
+    REQUIRE(saveGame(*g, file, error));
+    auto c = loadGame(data, file, error);
+    REQUIRE_MESSAGE(c, error);
+    for (int i = 0; i < 34; ++i) { morningAndDay(*g, 13); morningAndDay(*c, 13); }
+    CHECK(stateHash(*c) == stateHash(*g));
 }
 
 // R (tasks/m2 boundaries; independent review P1): the causal commands' limits in one table, and G for the price coming back after
@@ -172,4 +183,18 @@ TEST_CASE("testCausalDataProblems") {
     { std::ofstream out(dir / "events.json"); out << "{\"events\": [ {\"id\": \"x\" "; }
     data.assetsDir = dir.string();
     CHECK_FALSE(causalDataProblems(data).empty());
+    // A row that does not match the effects' table (re-review P2): one problem each.
+    const char* const rows[] = {
+        R"({"id":"m","source":"hidden.construction","effectId":"eff_none","from":1,"to":2})",            // no such effect
+        R"({"id":"m","source":"hidden.parking","effectId":"eff_construction_visit","from":1,"to":2})",   // another source
+        R"({"id":"m","source":"weather.rain","effectId":"eff_rain_visit","from":1,"to":2})",            // observable (and not hidden.)
+    };
+    for (const char* bad : rows) {
+        { std::ofstream out(dir / "events.json"); out << "{\"events\": [" << bad << "]}"; }
+        CHECK_FALSE_MESSAGE(causalDataProblems(data).empty(), bad);
+    }
+    { std::ofstream out(dir / "events.json");
+      out << R"({"events": [{"id":"a","source":"hidden.construction","effectId":"eff_construction_visit","from":1,"to":2},)"
+          << R"({"id":"b","source":"hidden.construction","effectId":"eff_construction_visit","from":5,"to":6,"decoy":true}]})"; }
+    CHECK(causalDataProblems(data).size() == 1u);   // the same effect both real and a decoy
 }

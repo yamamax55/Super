@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <iterator>
 #include <utility>
 
@@ -90,6 +91,7 @@ ExperimentResult analyseExperiment(const ExperimentPlan& plan, const ObsLog& log
     // is not on record: 0). The response is ln(1 + the product's units sold); a day without a row for the product sold 0.
     std::vector<std::vector<double>> X;
     std::vector<double> y;
+    std::vector<int> soldDays;   // the units sold on each day of the window on record
     for (int day = plan.startDay; day < plan.startDay + plan.days; ++day) {
         const DayCauses* causes = log.causesOf(day);
         if (!log.summary(day) || !causes) continue;
@@ -109,6 +111,7 @@ ExperimentResult analyseExperiment(const ExperimentPlan& plan, const ObsLog& log
         }
         X.push_back(std::move(row));
         y.push_back(std::log(1.0 + static_cast<double>(sold)));
+        soldDays.push_back(sold);
     }
     const OlsResult fit = ols(X, y);
     // Too few days on record for the errors, or a treatment mark without both values (dropped as a copy of the intercept).
@@ -117,8 +120,11 @@ ExperimentResult analyseExperiment(const ExperimentPlan& plan, const ObsLog& log
 
     out.tau = fit.coef[kTreatmentColumn];
     out.se = fit.se[kTreatmentColumn];
-    // No spread at all (nothing sold on any day of the window): no estimate to show or adopt (independent review P2).
-    if (!(out.se > 0.0)) { out.ok = false; return out; }
+    // No spread at all: the same units sold on every day of the window (none, or a shelf sold out at the same count). The
+    // integers are compared exactly: the rounding of the solve leaves a tiny se instead of 0 when the count is not 0, and an
+    // estimate that sure would pin the belief for the rest of the game (independent review P2, M2 re-review P1).
+    const bool sameEveryDay = std::adjacent_find(soldDays.begin(), soldDays.end(), std::not_equal_to<int>()) == soldDays.end();
+    if (sameEveryDay || !(out.se > 0.0)) { out.ok = false; return out; }
     out.effectPercent = percent(out.tau);
     out.lowPercent = percent(out.tau - kInterval * out.se);
     out.highPercent = percent(out.tau + kInterval * out.se);

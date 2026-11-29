@@ -360,7 +360,7 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         if (g->mode == GameMode::Causal) {
             std::vector<std::string> problems;
             g->hidden = loadHiddenEvents(data.assetsDir, problems);
-        zeroDecoys(g->truth, g->hidden);
+            zeroDecoys(g->truth, g->hidden);
         }
         refreshBeliefs(*g);
         const json& t = j.at("today");
@@ -383,7 +383,20 @@ GameMode gameMode(const Game& g) { return g.mode; }
 
 std::vector<std::string> causalDataProblems(const GameData& data) {
     std::vector<std::string> problems;
-    loadHiddenEvents(data.assetsDir, problems);
+    const std::vector<HiddenEventDef> events = loadHiddenEvents(data.assetsDir, problems);
+    // Each event moves one hidden effect of the table with the same source, and an effect is all real or all decoy: else a
+    // decoy mark would zero a real effect, or a marked decoy keep its coefficient (M2 re-review P2).
+    for (const HiddenEventDef& event : events) {
+        const std::string place = "event \"" + event.id + "\"";
+        const EffectDef* effect = nullptr;
+        for (const EffectDef& e : data.effects) if (e.id == event.effectId) effect = &e;
+        if (!effect) { problems.push_back(place + ": no effect " + event.effectId); continue; }
+        if (effect->observable) problems.push_back(place + ": the effect " + event.effectId + " is observable");
+        if (effect->source != event.source) problems.push_back(place + ": the source differs from the effect's " + effect->source);
+        for (const HiddenEventDef& other : events)
+            if (other.effectId == event.effectId && other.decoy != event.decoy && other.id > event.id)
+                problems.push_back(place + ": the effect " + event.effectId + " is both real and a decoy");
+    }
     return problems;
 }
 const std::vector<ExperimentPlan>& experiments(const Game& g) { return g.experiments; }
