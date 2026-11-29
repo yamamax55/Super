@@ -3,6 +3,7 @@
 #include "ui/ui_models.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -338,6 +339,58 @@ std::vector<BeliefViewRow> beliefRows(const GameData& data, const Beliefs& belie
         rows.push_back(row);
     }
     return rows;
+}
+
+std::string clockText(int minutes) {
+    char text[16];
+    std::snprintf(text, sizeof text, "%d:%02d", minutes / 60, minutes % 60);
+    return text;
+}
+
+StaffModel staffModel(const GameData& data, const VisibleStore& store, const ObsLog& obs) {
+    StaffModel model;
+    model.openMinute = store.openMinute;
+    model.closeMinute = store.closeMinute;
+    for (int m = 0; m <= 12 * 60; m += 15) model.openChoices.push_back(m);
+    for (int m = 17 * 60; m <= 24 * 60; m += 15) model.closeChoices.push_back(m);
+    model.staffCount = store.staffCount;
+    const DaySummary* yesterday = obs.days.empty() ? nullptr : &obs.days.back();
+    model.hasYesterday = yesterday != nullptr;
+    const char* const names[3] = {"朝", "昼", "夕"};
+    const int starts[3] = {store.openMinute, 12 * 60, 17 * 60};
+    const int ends[3] = {12 * 60, 17 * 60, store.closeMinute};
+    std::array<int, 3> people{};
+    std::array<double, 3> hours{};
+    double personHours = 0.0, openHours = 0.0;
+    for (int b = 0; b < 3; ++b) {
+        StaffBand& band = model.bands[b];
+        band.hours = bandHours(store.openMinute, store.closeMinute, b);
+        band.label = band.hours > 0.0 ? std::string(names[b]) + " " + clockText(starts[b]) + "〜" + clockText(ends[b])
+                                      : std::string(names[b]) + "（なし）";
+        band.registers = store.registers[b];
+        band.stockers = store.stockers[b];
+        band.noRegister = band.hours > 0.0 && band.registers == 0;
+        band.hasYesterday = model.hasYesterday;
+        if (yesterday) band.waitMinutes = yesterday->waitMinutes[static_cast<std::size_t>(b)];
+        people[static_cast<std::size_t>(b)] = band.registers + band.stockers;
+        hours[static_cast<std::size_t>(b)] = band.hours;
+        personHours += band.hours * (band.registers + band.stockers);
+        openHours += band.hours;
+    }
+    model.peopleNeeded = minStaffNeeded(people, hours, store.maxHoursPerDay);
+    model.laborToday = static_cast<Yen>(std::llround(static_cast<double>(data.store.laborPerHour) * openHours
+                                                    + static_cast<double>(data.store.wagePerHour) * personHours));
+    if (yesterday) model.waitedTooLongYesterday = yesterday->waitedTooLong;
+    for (const auto& [categoryId, gap] : store.shelfGaps) {   // category id order, then the largest first (stable)
+        const CategoryDef* category = data.category(categoryId);
+        ShelfGapRow row;
+        row.categoryLabel = category && !category->label.empty() ? category->label : categoryId;
+        row.percent = static_cast<int>(std::lround(gap * 100.0));
+        if (row.percent > 0) model.shelfGaps.push_back(row);
+    }
+    std::stable_sort(model.shelfGaps.begin(), model.shelfGaps.end(),
+                     [](const ShelfGapRow& a, const ShelfGapRow& b) { return a.percent > b.percent; });
+    return model;
 }
 
 }  // namespace sm

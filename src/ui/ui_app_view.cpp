@@ -38,13 +38,14 @@ constexpr float kMinTableHeight = 120.0f;   // a table is at least this high (th
 constexpr float kPendingHeight = 110.0f;    // the list of the orders not arrived yet
 constexpr float kTitleKept = 80.0f;         // at least this much of a window's title bar stays on the display
 
-enum class Window { Desk, Products, Orders, Books, Why, Experiments, WhatIf, Beliefs, Count };
+enum class Window { Desk, Products, Orders, Books, Why, Staff, Experiments, WhatIf, Beliefs, Count };
 constexpr int kWindowCount = static_cast<int>(Window::Count);
 constexpr int kCausalWindowCount = 3;      // the windows only the causal mode has (tasks/m2): the last three of the list
 
 const char* const kTitles[kWindowCount] = {"朝の机###desk", "商品と値札###products", "発注###orders", "帳簿###books", "なぜ？###why",
-                                           "実験###experiments", "もし〜なら###whatif", "仮説の図###beliefs"};
-const char* const kMenuLabels[kWindowCount] = {"朝の机", "商品と値札", "発注", "帳簿", "なぜ？", "実験", "もし〜なら", "仮説の図"};
+                                           "人の配置###staff", "実験###experiments", "もし〜なら###whatif", "仮説の図###beliefs"};
+const char* const kMenuLabels[kWindowCount] = {"朝の机", "商品と値札", "発注", "帳簿", "なぜ？", "人の配置", "実験", "もし〜なら",
+                                               "仮説の図"};
 
 // A window's default place: left, top, width and height as shares of the display (1920x1080 is the base, detail-ui.md U1.3).
 // The three columns do not overlap: the products and the orders on the left, the books and 「なぜ？」 in the middle, the desk
@@ -58,6 +59,7 @@ constexpr RectF kRects[kWindowCount] = {
     {0.0042f, 0.4630f, 0.4802f, 0.5296f},   // the orders
     {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the books
     {0.4917f, 0.4630f, 0.2490f, 0.5296f},   // why
+    {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the staff (the books' place; tasks/m1-staff-ui)
     {0.0042f, 0.0444f, 0.4802f, 0.6200f},   // the experiments (the products' place, and taller)
     {0.4917f, 0.4630f, 0.2490f, 0.5296f},   // the what-if (why's place)
     {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the beliefs (the books' place)
@@ -194,7 +196,8 @@ public:
         if (scene == "desk-day1") {
             startGame(newSceneGame(data_));
             open_.fill(false);
-            for (int w = 0; w < kWindowCount - kCausalWindowCount; ++w) open_[static_cast<size_t>(w)] = true;   // the basic mode's five
+            for (int w = 0; w < kWindowCount - kCausalWindowCount; ++w) open_[static_cast<size_t>(w)] = true;   // the basic mode's
+            open_[indexOf(Window::Staff)] = false;   // five: the staff window takes the books' place (its own scene staff-day2)
             if (game_) return true;
             error = "scene desk-day1: the game could not be made";
         } else if (scene == "game-month") {
@@ -210,6 +213,16 @@ public:
                 return true;
             }
             error = "scene game-month: the game could not be made";
+        } else if (scene == "staff-day2") {
+            // The second morning: the staff window with yesterday's waits, beside the products and the orders.
+            startGame(newSceneGame(data_));
+            if (game_) {
+                autoMorning(*game_, false, beliefSeed(*game_));
+                advance(*game_, AdvanceMode::OneDay);
+                open_[indexOf(Window::Staff)] = true;
+                return true;
+            }
+            error = "scene staff-day2: the game could not be made";
         } else if (scene == "causal-day1") {
             // The first morning of the causal mode: the desk and its three windows, after one 「聞き込み」.
             startGame(newSceneGame(data_, GameMode::Causal));
@@ -240,7 +253,8 @@ public:
         const bool month = scene == "game-month";
         const bool causalDay = scene == "causal-day1";
         const bool result = scene == "experiment-result";
-        if (!desk && !month && !causalDay && !result) return problems;
+        const bool staff = scene == "staff-day2";
+        if (!desk && !month && !causalDay && !result && !staff) return problems;
         if (!game_) {
             problems.push_back(scene + ": there is no game");
             return problems;
@@ -251,6 +265,11 @@ public:
         if ((causalDay || result) && gameMode(*game_) != GameMode::Causal)
             problems.push_back(scene + ": the game is not in the causal mode");
         if (causalDay && !sceneInquired_) problems.push_back("causal-day1: the inquiry was refused");
+        if (staff) {
+            if (visibleStore(*game_).day != 1) problems.push_back("staff-day2: the day is not the second one");
+            if (!staffModel(data_, visibleStore(*game_), observations(*game_)).hasYesterday)
+                problems.push_back("staff-day2: there is no yesterday to show");
+        }
         if (result) {
             const std::vector<ExperimentPlan>& plans = experiments(*game_);
             if (plans.empty()) {
@@ -299,6 +318,7 @@ private:
         productsMessage_.clear();
         ordersMessage_.clear();
         deskMessage_.clear();
+        staffMessage_.clear();
         // The causal mode's windows (their forms are never shown in the basic mode).
         experimentsCategory_.clear();
         experimentsProduct_.clear();
@@ -657,6 +677,7 @@ private:
         if (open_[indexOf(Window::Orders)]) drawOrders(store, obs);
         if (open_[indexOf(Window::Books)]) drawBooks(obs);
         if (open_[indexOf(Window::Why)]) drawWhy(obs);
+        if (open_[indexOf(Window::Staff)]) drawStaff(store, obs);
         // The causal mode's windows. The menu does not offer them and no scene opens them in the basic mode; the mode is
         // asked all the same, so they are never drawn there.
         if (gameMode(*game_) == GameMode::Causal) {
@@ -699,6 +720,7 @@ private:
                 ImGui::SameLine();
                 if (ImGui::Button("次の知らせまで")) advanceGame(AdvanceMode::ToNextNotice);
                 if (ImGui::Button("おまかせ発注", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) autoOrder();
+                if (ImGui::Button("人の配置", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) open_[indexOf(Window::Staff)] = true;
                 // Once a morning (the game refuses the second time).
                 if (causal && ImGui::Button("聞き込み", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) inquireNow();
             }
@@ -718,6 +740,101 @@ private:
                 }
                 const int rest = static_cast<int>(all.size()) - shown;
                 if (rest > 0) ImGui::TextDisabled("（ほかに %d 件）", rest);
+            }
+        }
+        ImGui::End();
+    }
+
+    // 人の配置 (detail-ui.md U2.5, tasks/m1-staff-ui): the business hours, the people by band and role with buttons to change
+    // them, the day's labor, and yesterday's waits and shelf gaps. Every change is a command; a refusal is said in the window.
+    void drawStaff(const VisibleStore& store, const ObsLog& obs) {
+        const bool visible = beginWindow(Window::Staff);
+        if (visible) {
+            const StaffModel model = staffModel(data_, store, obs);
+            const auto answer = [this](CommandReceipt receipt) {
+                staffMessage_ = receipt.accepted ? std::string() : commandErrorText(receipt.error);
+            };
+            ImGui::TextUnformatted("営業の時間");
+            ImGui::SameLine();
+            const float comboWidth = ImGui::GetFontSize() * 5.0f;
+            ImGui::SetNextItemWidth(comboWidth);
+            if (ImGui::BeginCombo("##open", clockText(model.openMinute).c_str())) {
+                for (int minute : model.openChoices)
+                    if (ImGui::Selectable(clockText(minute).c_str(), minute == model.openMinute))
+                        answer(setBusinessHours(*game_, minute, model.closeMinute));
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            ImGui::TextUnformatted("〜");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(comboWidth);
+            if (ImGui::BeginCombo("##close", clockText(model.closeMinute).c_str())) {
+                for (int minute : model.closeChoices)
+                    if (ImGui::Selectable(clockText(minute).c_str(), minute == model.closeMinute))
+                        answer(setBusinessHours(*game_, model.openMinute, minute));
+                ImGui::EndCombo();
+            }
+
+            if (ImGui::BeginTable("staff", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
+                ImGui::TableSetupColumn("時間帯");
+                ImGui::TableSetupColumn("レジ");
+                ImGui::TableSetupColumn("品出し");
+                ImGui::TableHeadersRow();
+                for (int b = 0; b < 3; ++b) {
+                    const StaffBand& band = model.bands[b];
+                    ImGui::PushID(b);
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(band.label.c_str());
+                    for (int role = 0; role < 2; ++role) {
+                        ImGui::TableNextColumn();
+                        ImGui::PushID(role);
+                        const int count = role == 0 ? band.registers : band.stockers;
+                        const auto set = [&](int to) {
+                            answer(role == 0 ? setRegisters(*game_, b, to) : setStockers(*game_, b, to));
+                        };
+                        if (ImGui::SmallButton("-") && count > 0) set(count - 1);
+                        ImGui::SameLine();
+                        const bool red = role == 0 && band.noRegister;
+                        if (red) ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Red));
+                        ImGui::Text("%d 人", count);
+                        if (red) ImGui::PopStyleColor();
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("+")) set(count + 1);
+                        ImGui::PopID();
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
+            }
+            const bool noRegister = model.bands[0].noRegister || model.bands[1].noRegister || model.bands[2].noRegister;
+            if (noRegister) {
+                ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Red));
+                ImGui::TextWrapped("レジが0人の時間帯があります。その時間帯は誰も買えません。");
+                ImGui::PopStyleColor();
+            }
+            ImGui::Text("この配置に要る人数 %d 人（従業員 %d 人、1人1日 %d 時間まで）", model.peopleNeeded, model.staffCount,
+                        store.maxHoursPerDay);
+            ImGui::Text("今日の人件費の見込み %s 円", yenText(model.laborToday).c_str());
+            show(staffMessage_, true);
+
+            ImGui::Separator();
+            if (!model.hasYesterday) {
+                ImGui::TextDisabled("昨日の待ちと品出しは、1日進めると出ます");
+            } else {
+                ImGui::TextUnformatted("昨日のレジの待ち（平均）");
+                for (const StaffBand& band : model.bands) {
+                    if (band.hours <= 0.0) continue;
+                    ImGui::BulletText("%s  %.1f 分", band.label.c_str(), band.waitMinutes);
+                }
+                if (model.waitedTooLongYesterday > 0) ImGui::Text("待ちきれなかった客 %d 人", model.waitedTooLongYesterday);
+                else ImGui::TextUnformatted("待ちきれなかった客はいません");
+                if (model.shelfGaps.empty()) {
+                    ImGui::TextUnformatted("品出しは追いついていました");
+                } else {
+                    ImGui::TextUnformatted("品出しが追いつかなかった売り場");
+                    for (const ShelfGapRow& row : model.shelfGaps) ImGui::BulletText("%s  %d%%", row.categoryLabel.c_str(), row.percent);
+                }
             }
         }
         ImGui::End();
@@ -1330,7 +1447,7 @@ private:
     std::string whyProduct_;               // empty: no product chosen
     std::map<std::string, Draft> priceDrafts_;
     std::map<std::string, Draft> orderDrafts_;
-    std::string productsMessage_, ordersMessage_, deskMessage_;   // the windows' last lines
+    std::string productsMessage_, ordersMessage_, deskMessage_, staffMessage_;   // the windows' last lines
     bool productsError_ = false, ordersError_ = false, deskError_ = false;
     // The causal mode (tasks/m2): the form of a new experiment, the chosen experiment, and 「もし〜なら」.
     std::string experimentsCategory_;      // empty: every category
@@ -1352,7 +1469,9 @@ private:
 
 }  // namespace
 
-std::vector<std::string> uiSceneNames() { return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result"}; }
+std::vector<std::string> uiSceneNames() {
+    return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2"};
+}
 
 std::unique_ptr<UiApp> makeUiApp(const UiAppConfig& config, std::string& error) {
     DataResult result = loadGameData(config.assetsDir.u8string());

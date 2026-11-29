@@ -24,7 +24,7 @@ struct ProductDef {
     double unitsPerBuyer = 1.0;   // q
     double baseUtility = 0.0;
 };
-struct CategoryDef { std::string id, label; double u0 = 0.0; };   // u0: the "do not buy" utility
+struct CategoryDef { std::string id, label; double u0 = 0.0; double secPerUnit = 0.0; };   // u0: the "do not buy" utility; secPerUnit: seconds to stock one unit
 struct SupplierDef { std::string id, label; int leadDays = 1; int minQty = 1; };
 struct SegmentDef {
     std::string id, label;
@@ -52,6 +52,7 @@ struct StoreDef {
     Yen wagePerHour = 0;
     int maxHoursPerDay = 8;
     int startRegisters[3] = {0, 0, 0};
+    int startStockers[3] = {0, 0, 0};   // the stocking staff at the start by band (tasks/m1-staff-ui)
     double serviceMin = 1.2, maxWaitMin = 30.0;
     double baseAttraction = 0.0, outsideAttraction = 0.0;
     int startReputation = 500;   // 0..1000

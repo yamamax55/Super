@@ -48,6 +48,9 @@ CommandReceipt setBusinessHours(Game& game, int openMinute, int closeMinute);
 // The staff at the registers in a band (0..2): negative or a band outside BadValue, more than the staff can work TooLarge
 // (minStaffNeeded over staffCount). 0 is allowed: nobody buys in that band. Morning only.
 CommandReceipt setRegisters(Game& game, int band, int count);
+// The stocking staff in a band (tasks/m1-staff-ui): the same checks as setRegisters, the registers and the stocking of a band
+// counted together.
+CommandReceipt setStockers(Game& game, int band, int count);
 // Runs whole days (docs/detail-world-model.md section 2.2). Returns the days run. Stops at game over.
 int advance(Game& game, AdvanceMode mode);
 

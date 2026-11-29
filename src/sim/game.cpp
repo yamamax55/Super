@@ -21,7 +21,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 4;   // docs/versions.md (4: the business hours and the registers, tasks/m1-staff)
+constexpr int kSaveVersion = 5;   // docs/versions.md (5: the stocking staff and the shelf gaps, tasks/m1-staff-ui)
 
 class Game {
 public:
@@ -113,7 +113,8 @@ json saveBody(const Game& g) {
     const auto& w = g.world;
     j["world"] = {{"day", w.day}, {"phase", w.phase}, {"cash", w.cash}, {"reputation", w.reputation}, {"reputationCarry", w.reputationCarry}, {"prices", w.prices},
                   {"nextOrderNo", w.nextOrderNo}, {"stockoutBandsPrev", w.stockoutBandsPrev}, {"gameOver", w.gameOver},
-                  {"openMinute", w.openMinute}, {"closeMinute", w.closeMinute}, {"registers", w.registers}};
+                  {"openMinute", w.openMinute}, {"closeMinute", w.closeMinute}, {"registers", w.registers},
+                  {"stockers", w.stockers}, {"shelfGapPrev", w.shelfGapPrev}};
     json lots = json::array();
     for (const auto& l : w.lots) lots.push_back({l.productId, l.qty, l.receivedDay, l.expiryDay, l.unitCost});
     j["lots"] = lots;
@@ -168,10 +169,29 @@ bool validHours(int openMinute, int closeMinute) {
         && openMinute % 15 == 0 && closeMinute % 15 == 0;
 }
 
-// Whether the staff can work these registers in the world's business hours.
-bool staffable(const GameData& data, const WorldState& w, const std::array<int, 3>& registers) {
+// Whether the staff can work these registers and stocking in the world's business hours: one person has one role in a band, so
+// the people of a band are both roles together.
+bool staffable(const GameData& data, const WorldState& w, const std::array<int, 3>& registers, const std::array<int, 3>& stockers) {
     const std::array<double, 3> hours{worldBandHours(w, 0), worldBandHours(w, 1), worldBandHours(w, 2)};
-    return minStaffNeeded(registers, hours, data.store.maxHoursPerDay) <= data.store.staffCount;
+    std::array<int, 3> people{};
+    for (std::size_t b = 0; b < 3; ++b) {
+        if (registers[b] + stockers[b] > data.store.staffCount) return false;   // before the search over the counts
+        people[b] = registers[b] + stockers[b];
+    }
+    return minStaffNeeded(people, hours, data.store.maxHoursPerDay) <= data.store.staffCount;
+}
+
+// setRegisters and setStockers: the count of one role in a band.
+CommandReceipt setRole(Game& g, bool registersRole, int band, int count) {
+    if (g.world.gameOver) return refuse(CommandError::Locked);
+    if (g.world.phase != 0) return refuse(CommandError::NotMorning);
+    if (band < 0 || band > 2 || count < 0) return refuse(CommandError::BadValue);
+    std::array<int, 3> registers = g.world.registers, stockers = g.world.stockers;
+    (registersRole ? registers : stockers)[static_cast<std::size_t>(band)] = count;
+    if (count > g.data.store.staffCount || !staffable(g.data, g.world, registers, stockers)) return refuse(CommandError::TooLarge);
+    g.world.registers = registers;
+    g.world.stockers = stockers;
+    return CommandReceipt{true, CommandError::None};
 }
 
 }  // namespace
@@ -187,7 +207,10 @@ GamePtr newGame(const GameData& data, std::uint64_t seed, GameMode mode) {
     g->world.reputation = data.store.startReputation;
     g->world.openMinute = data.store.openMinute;
     g->world.closeMinute = data.store.closeMinute;
-    for (int band = 0; band < 3; ++band) g->world.registers[band] = data.store.startRegisters[band];
+    for (int band = 0; band < 3; ++band) {
+        g->world.registers[band] = data.store.startRegisters[band];
+        g->world.stockers[band] = data.store.startStockers[band];
+    }
     initialStock(*g);
     g->mode = mode;
     if (mode == GameMode::Causal) {
@@ -226,7 +249,11 @@ VisibleStore visibleStore(const Game& g) {
     v.gameOver = g.world.gameOver;
     v.openMinute = g.world.openMinute;
     v.closeMinute = g.world.closeMinute;
-    for (int band = 0; band < 3; ++band) v.registers[band] = g.world.registers[band];
+    for (int band = 0; band < 3; ++band) {
+        v.registers[band] = g.world.registers[band];
+        v.stockers[band] = g.world.stockers[band];
+    }
+    v.shelfGaps = g.world.shelfGapPrev;
     v.staffCount = g.data.store.staffCount;
     v.maxHoursPerDay = g.data.store.maxHoursPerDay;
     return v;
@@ -275,22 +302,14 @@ CommandReceipt setBusinessHours(Game& g, int openMinute, int closeMinute) {
     WorldState trial = g.world;
     trial.openMinute = openMinute;
     trial.closeMinute = closeMinute;
-    if (!staffable(g.data, trial, g.world.registers)) return refuse(CommandError::TooLarge);
+    if (!staffable(g.data, trial, g.world.registers, g.world.stockers)) return refuse(CommandError::TooLarge);
     g.world.openMinute = openMinute;
     g.world.closeMinute = closeMinute;
     return CommandReceipt{true, CommandError::None};
 }
 
-CommandReceipt setRegisters(Game& g, int band, int count) {
-    if (g.world.gameOver) return refuse(CommandError::Locked);
-    if (g.world.phase != 0) return refuse(CommandError::NotMorning);
-    if (band < 0 || band > 2 || count < 0) return refuse(CommandError::BadValue);
-    std::array<int, 3> registers = g.world.registers;
-    registers[static_cast<std::size_t>(band)] = count;
-    if (count > g.data.store.staffCount || !staffable(g.data, g.world, registers)) return refuse(CommandError::TooLarge);
-    g.world.registers = registers;
-    return CommandReceipt{true, CommandError::None};
-}
+CommandReceipt setRegisters(Game& g, int band, int count) { return setRole(g, true, band, count); }
+CommandReceipt setStockers(Game& g, int band, int count) { return setRole(g, false, band, count); }
 
 int advance(Game& g, AdvanceMode mode) {
     int days = 0;
@@ -372,10 +391,14 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         g->world.openMinute = w.at("openMinute");
         g->world.closeMinute = w.at("closeMinute");
         g->world.registers = w.at("registers").get<std::array<int, 3>>();
+        g->world.stockers = w.at("stockers").get<std::array<int, 3>>();
+        g->world.shelfGapPrev = w.at("shelfGapPrev").get<std::map<std::string, double>>();
         const auto& reg = g->world.registers;
-        const int most = data.store.staffCount;   // checked before the search of staffable (m1-staff reviews P2)
-        if (!validHours(g->world.openMinute, g->world.closeMinute) || reg[0] < 0 || reg[1] < 0 || reg[2] < 0
-            || reg[0] > most || reg[1] > most || reg[2] > most || !staffable(data, g->world, reg)) {
+        const auto& stk = g->world.stockers;
+        bool counted = true;   // no negative count; staffable checks the sums against staffCount before its search (m1-staff R2)
+        for (std::size_t b = 0; b < 3; ++b) counted = counted && reg[b] >= 0 && stk[b] >= 0;
+        for (const auto& [category, gap] : g->world.shelfGapPrev) counted = counted && data.category(category) && gap > 0.0 && gap <= 1.0;
+        if (!validHours(g->world.openMinute, g->world.closeMinute) || !counted || !staffable(data, g->world, reg, stk)) {
             error = "保存の人の配置が正しくありません";
             return nullptr;
         }
