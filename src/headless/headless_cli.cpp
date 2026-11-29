@@ -33,6 +33,10 @@ int runHeadless(const std::vector<std::string>& args, std::string& report) {
     }
     DataResult loaded = loadGameData(assets);
     if (!loaded.ok()) { report = "headless: data problems: " + loaded.problems.front(); return 2; }
+    if (mode == "causal") {
+        const auto causalProblems = causalDataProblems(loaded.data);
+        if (!causalProblems.empty()) { report = "headless: causal data problems: " + causalProblems.front(); return 2; }
+    }
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::u8path(out), ec);
     std::ofstream csv(std::filesystem::u8path(out) / "daily.csv");

@@ -569,6 +569,10 @@ private:
             ImGui::SetCursorPos(ImVec2((size.x - w) * 0.5f, row));
             row += buttonHeight + 10.0f;
             if (ImGui::Button(label, ImVec2(w, buttonHeight))) {
+                if (mode == GameMode::Causal) {
+                    const auto problems = causalDataProblems(data_);
+                    if (!problems.empty()) { titleMessage_ = "因果モードのデータに問題があります。" + problems.front(); return; }
+                }
                 startGame(newGameFromClock(data_, mode));
                 if (!game_) titleMessage_ = "ゲームを始められませんでした。";
             }

@@ -117,10 +117,12 @@ ExperimentResult analyseExperiment(const ExperimentPlan& plan, const ObsLog& log
 
     out.tau = fit.coef[kTreatmentColumn];
     out.se = fit.se[kTreatmentColumn];
+    // No spread at all (nothing sold on any day of the window): no estimate to show or adopt (independent review P2).
+    if (!(out.se > 0.0)) { out.ok = false; return out; }
     out.effectPercent = percent(out.tau);
     out.lowPercent = percent(out.tau - kInterval * out.se);
     out.highPercent = percent(out.tau + kInterval * out.se);
-    out.pValue = out.se > 0.0 ? twoSidedP(out.tau / out.se) : 0.0;
+    out.pValue = twoSidedP(out.tau / out.se);
 
     const auto first = std::begin(kExperimentCovariates), last = std::end(kExperimentCovariates);
     for (std::size_t j = 0; j < plan.covariates.size(); ++j) {

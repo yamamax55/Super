@@ -47,6 +47,9 @@ int advance(Game& game, AdvanceMode mode);
 
 // --- The causal mode (tasks/m2). In the basic mode every command below answers Locked and every list is empty. ---
 GameMode gameMode(const Game& game);
+// The problems of the causal mode's own data (events.json); empty: the causal mode can start. The screens and the headless run
+// refuse the causal mode with the first problem (independent review P2).
+std::vector<std::string> causalDataProblems(const GameData& data);
 // 「聞き込み」: once a morning. A hint may reveal a hidden effect (or a decoy) into the beliefs; the result is a notice.
 CommandReceipt inquire(Game& game);
 // Starts a price experiment from today (the plan's id, basePrice and startDay are set here). One at a time; the product's price

@@ -89,16 +89,18 @@ const ExperimentPlan* runningExperiment(const Game& g) {
         if (g.world.day < e.startDay + e.days) return &e;
     return nullptr;
 }
-// Before the business: the price tag of the running experiment's product (the treatment or the base price); after its last
-// day the base price comes back.
+// Before the business: the price tag of the running experiment's product (the treatment or the base price).
 void applyExperimentPrice(Game& g) {
     const std::uint64_t bs = deriveSeed(g.seed, "belief");
-    for (const auto& e : g.experiments) {
+    for (const auto& e : g.experiments)
         if (g.world.day >= e.startDay && g.world.day < e.startDay + e.days)
             g.world.prices[e.productId] = isTreatmentDay(e, bs, g.world.day) ? e.testPrice : e.basePrice;
-        else if (g.world.day == e.startDay + e.days)
-            g.world.prices[e.productId] = e.basePrice;
-    }
+}
+// After the closing of an experiment's last day: the base price comes back before the next morning, so a price the player sets
+// that morning is kept (independent review P1, tasks/m2 checks).
+void restoreEndedExperiments(Game& g) {
+    for (const auto& e : g.experiments)
+        if (g.world.day == e.startDay + e.days) g.world.prices[e.productId] = e.basePrice;
 }
 
 json saveBody(const Game& g) {
@@ -250,6 +252,7 @@ int advance(Game& g, AdvanceMode mode) {
         applyExperimentPrice(g);
         const Causes hidden = g.mode == GameMode::Causal ? hiddenCausesOf(g.hidden, g.seed, g.world.day) : Causes{};
         runBusinessAndClose(g.data, g.truth, g.seed, g.world, r, hidden);
+        restoreEndedExperiments(g);
         for (const auto& e : g.experiments)
             if (e.startDay + e.days == g.world.day)
                 g.notices.push_back(Notice{r.day, "実験 " + e.id + " が終わりました。実験の窓で結果を見られます。", true});
@@ -375,6 +378,12 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
 }
 
 GameMode gameMode(const Game& g) { return g.mode; }
+
+std::vector<std::string> causalDataProblems(const GameData& data) {
+    std::vector<std::string> problems;
+    loadHiddenEvents(data.assetsDir, problems);
+    return problems;
+}
 const std::vector<ExperimentPlan>& experiments(const Game& g) { return g.experiments; }
 const std::vector<Evidence>& adoptedEvidence(const Game& g) { return g.adopted; }
 
