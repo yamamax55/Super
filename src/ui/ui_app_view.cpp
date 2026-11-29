@@ -258,6 +258,31 @@ public:
                 return true;
             }
             error = "scene competitors-day1: the game could not be made";
+        } else if (scene == "supply-day61") {
+            // The second morning of the fresh suppliers' price rise (days 60-120, tasks/m3-supply): the orders window shows the
+            // risen cost and the button to the second supplier.
+            startGame(newSceneGame(data_));
+            if (game_) {
+                for (int i = 0; i < 61; ++i) {
+                    autoMorning(*game_, false, beliefSeed(*game_));
+                    advance(*game_, AdvanceMode::OneDay);
+                }
+                return true;
+            }
+            error = "scene supply-day61: the game could not be made";
+        } else if (scene == "supply-day201") {
+            // The second morning of the processed foods' stockout (days 200-203, m3-supply review P1): their rows offer the
+            // second supplier only.
+            startGame(newSceneGame(data_));
+            if (game_) {
+                for (int i = 0; i < 201; ++i) {
+                    autoMorning(*game_, false, beliefSeed(*game_));
+                    advance(*game_, AdvanceMode::OneDay);
+                }
+                open_[indexOf(Window::Products)] = false;   // the orders window gets the whole column
+                return true;
+            }
+            error = "scene supply-day201: the game could not be made";
         } else if (scene == "goals-month") {
             // The morning of day 61 (June 1): April and May closed, the goals tab of the books.
             startGame(newSceneGame(data_));
@@ -337,7 +362,9 @@ public:
         const bool goals = scene == "goals-month";
         const bool assort = scene == "assort-day2";
         const bool rivals = scene == "competitors-day1";
-        if (!desk && !month && !causalDay && !result && !staff && !markdown && !flyer && !goals && !assort && !rivals) return problems;
+        const bool supply = scene == "supply-day61";
+        const bool stockout = scene == "supply-day201";
+        if (!desk && !month && !causalDay && !result && !staff && !markdown && !flyer && !goals && !assort && !rivals && !supply && !stockout) return problems;
         if (!game_) {
             problems.push_back(scene + ": there is no game");
             return problems;
@@ -350,6 +377,29 @@ public:
             problems.push_back(scene + ": the game is not in the causal mode");
         if (causalDay && !sceneInquired_) problems.push_back("causal-day1: the inquiry was refused");
         if (goals && monthResults(*game_).size() != 2u) problems.push_back("goals-month: April and May are not both closed");
+        if (stockout) {
+            // Every row of a product whose main supplier has the stockout picks the second supplier (never the stopped one).
+            int rows = 0;
+            bool stopped = false;
+            for (const OrderRow& row : orderRows(data_, visibleStore(*game_), observations(*game_))) {
+                if (row.choices.size() < 2 || !row.choices.front().stopped) continue;
+                ++rows;
+                const auto it = orderSupplier_.find(row.productId);
+                stopped = stopped || row.choices[supplierIndex(row, it != orderSupplier_.end() ? it->second : 0)].stopped;
+            }
+            if (visibleStore(*game_).gameOver || visibleStore(*game_).day != 201 || rows == 0 || stopped)
+                problems.push_back("supply-day201: the rows of the stopped supplier do not pick the second one");
+        }
+        if (supply) {
+            // The vegetables' main supplier costs more than the standard, and the second supplier is offered.
+            bool risen = false;
+            for (const OrderRow& row : orderRows(data_, visibleStore(*game_), observations(*game_))) {
+                const ProductDef* p = data_.product(row.productId);
+                if (!p || p->supplier != "s01" || row.choices.size() < 2) continue;
+                risen = risen || row.choices.front().unitCost > static_cast<Yen>(std::llround(static_cast<double>(p->basePrice) * p->costRate));
+            }
+            if (visibleStore(*game_).day != 61 || !risen) problems.push_back("supply-day61: the fresh suppliers' price rise is not seen");
+        }
         if (rivals) {
             const CompetitorTable table = competitorTable(data_, visibleStore(*game_), "beverage");
             int cheaper = 0;
@@ -434,6 +484,7 @@ private:
         flyerDistricts_.clear();
         flyerCategory_.clear();
         competitorsCategory_.clear();
+        orderSupplier_.clear();
         flyerProduct_.clear();
         flyerPrice_ = 0;
         // The causal mode's windows (their forms are never shown in the basic mode).
@@ -652,18 +703,26 @@ private:
     }
 
     // Sends a typed order. The draft goes back to the suggestion.
+    // The supplier picked for the row (tasks/m3-supply): the main one unless the player switched to the second.
+    const SupplierChoice* pickedSupplier(const OrderRow& row) const {
+        if (row.choices.empty()) return nullptr;
+        const auto it = orderSupplier_.find(row.productId);
+        return &row.choices[supplierIndex(row, it != orderSupplier_.end() ? it->second : 0)];   // never one in a stockout
+    }
     void sendOrder(const OrderRow& row, Draft& draft) {
-        const CommandReceipt receipt = placeOrder(*game_, row.productId, draft.value);
+        const SupplierChoice* supplier = pickedSupplier(row);
+        const CommandReceipt receipt = placeOrder(*game_, row.productId, draft.value, supplier ? supplier->id : std::string());
+        const int minQty = supplier ? supplier->minQty : row.minQty;
         ordersError_ = !receipt.accepted;
         if (receipt.accepted) {
             ordersMessage_ = "発注しました。";
-        } else if ((receipt.error == CommandError::TooSmall || receipt.error == CommandError::BadValue) && row.minQty > 1) {
-            ordersMessage_ = refusal(receipt.error) + "この品は " + std::to_string(row.minQty) + " 個ずつで発注できます。";
+        } else if ((receipt.error == CommandError::TooSmall || receipt.error == CommandError::BadValue) && minQty > 1) {
+            ordersMessage_ = refusal(receipt.error) + "この品は " + std::to_string(minQty) + " 個ずつで発注できます。";
         } else {
             ordersMessage_ = refusal(receipt.error);
         }
-        draft.base = row.suggest;
-        draft.value = row.suggest;
+        draft.base = suggestFor(row, supplier);
+        draft.value = draft.base;
     }
 
     // Begins a window at its default place the first time it is drawn (a share of the display, detail-ui.md U1.3); the place
@@ -1337,11 +1396,15 @@ private:
 
     // 発注 (detail-ui.md U2.4): every product with the suggestion, the box to type an order and the button to send it; under the
     // table, the orders not arrived yet.
-    static std::string orderDetail(const OrderRow& row) {
+    static std::string orderDetail(const OrderRow& row, const SupplierChoice* supplier) {
+        const int leadDays = supplier ? supplier->leadDays : row.leadDays;
         std::string lead = "当日に届く";
-        if (row.leadDays == 1) lead = "翌日に届く";
-        else if (row.leadDays > 1) lead = std::to_string(row.leadDays) + "日後に届く";
-        return joined(row.supplierLabel, lead, std::to_string(row.minQty) + "個から");
+        if (leadDays == 1) lead = "翌日に届く";
+        else if (leadDays > 1) lead = std::to_string(leadDays) + "日後に届く";
+        if (!supplier) return joined(row.supplierLabel, lead, std::to_string(row.minQty) + "個から");
+        // The unit cost of today, and a stockout (tasks/m3-supply).
+        return joined(supplier->label, lead, std::to_string(supplier->minQty) + "個から") + " ・ 原価 " + yenText(supplier->unitCost)
+               + (supplier->stopped ? " ・ 欠品中" : "");
     }
     static std::string arrivalText(int days) {
         if (days <= 0) return "今日届く";
@@ -1381,7 +1444,17 @@ private:
                     if (row.shelved) ImGui::TextUnformatted(row.name.c_str());
                     else ImGui::TextDisabled("%s（棚に無い）", row.name.c_str());   // tasks/m1-assort
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", row.name.c_str());
-                    ImGui::TextDisabled("%s", orderDetail(row).c_str());
+                    const SupplierChoice* supplier = pickedSupplier(row);
+                    ImGui::TextDisabled("%s", orderDetail(row, supplier).c_str());
+                    if (row.choices.size() > 1) {   // the second supplier (tasks/m3-supply)
+                        ImGui::PushID(row.productId.c_str());
+                        const std::size_t current = static_cast<std::size_t>(supplier - row.choices.data());
+                        const std::size_t next = nextSupplierIndex(row, current);
+                        if (next == current) ImGui::BeginDisabled();   // the other supplier has a stockout
+                        if (ImGui::SmallButton("仕入れ先を替える")) orderSupplier_[row.productId] = next;
+                        if (next == current) ImGui::EndDisabled();
+                        ImGui::PopID();
+                    }
                     ImGui::TableNextColumn();
                     const bool redStock = row.shelved && row.stock <= 0;
                     if (redStock) ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Red));
@@ -1401,9 +1474,9 @@ private:
                     ImGui::SetNextItemWidth(boxWidth);
                     ImGui::InputInt(box.c_str(), &draft.value, 0, 0);
                     if (leftWithEnter()) sendOrder(row, draft);
-                    else if (!ImGui::IsItemActive() && draft.base != row.suggest) {
-                        draft.base = row.suggest;
-                        draft.value = row.suggest;
+                    else if (!ImGui::IsItemActive() && draft.base != suggestFor(row, pickedSupplier(row))) {
+                        draft.base = suggestFor(row, pickedSupplier(row));   // a multiple of the picked supplier's smallest order
+                        draft.value = draft.base;
                     }
                     ImGui::TableNextColumn();
                     if (ImGui::Button("発注", ImVec2(boxWidth, 0.0f))) sendOrder(row, draft);
@@ -1968,6 +2041,7 @@ private:
     std::vector<std::string> flyerDistricts_;
     std::string flyerCategory_, flyerProduct_;
     std::string competitorsCategory_;      // the competitors window's category (tasks/m1-compprice)
+    std::map<std::string, std::size_t> orderSupplier_;   // productId -> the supplier picked in the orders window (tasks/m3-supply)
     int flyerPrice_ = 0;
     bool flyerError_ = false;
     bool productsError_ = false, ordersError_ = false, deskError_ = false;
@@ -1997,7 +2071,7 @@ private:
 
 std::vector<std::string> uiSceneNames() {
     return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2", "markdown-week", "flyer-week", "goals-month",
-            "assort-day2", "competitors-day1"};
+            "assort-day2", "competitors-day1", "supply-day61", "supply-day201"};
 }
 
 std::unique_ptr<UiApp> makeUiApp(const UiAppConfig& config, std::string& error) {

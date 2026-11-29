@@ -10,3 +10,5 @@ flyer-week
 goals-month
 assort-day2
 competitors-day1
+supply-day61
+supply-day201

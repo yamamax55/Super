@@ -59,6 +59,18 @@ TEST_CASE("testDataValidationCollectsAll") {
         CHECK(lists(farProblems, last + "unknown policy \"dance\""));
         CHECK(lists(farProblems, last + "minIndex must be within 1..its first index (1000)"));
         CHECK(lists(farProblems, last + "openDay must be 0 or more"));
+        // The suppliers (tasks/m3-supply): a second supplier other than the main one, a costFactor above 0, known suppliers in
+        // the events.
+        far = result.data;
+        far.products.front().altSupplier = far.products.front().supplier;
+        far.suppliers.front().costFactor = 0.0;
+        far.supply.front().supplierId = "s99";
+        farProblems = sm::validateGameData(far);
+        CHECK(farProblems.size() == 3u);
+        CHECK(lists(farProblems, "product \"" + far.products.front().id + "\": altSupplier must be another known supplier \""
+                                 + far.products.front().supplier + "\""));
+        CHECK(lists(farProblems, "supplier \"" + far.suppliers.front().id + "\": costFactor must be above 0 (0.000000)"));
+        CHECK(lists(farProblems, "supply.json: supply event \"" + far.supply.front().id + "\": unknown supplier \"s99\""));
         // The seasons (tasks/m3-season): their problems are collected with the others.
         far = result.data;
         REQUIRE_FALSE(far.seasons.events.empty());

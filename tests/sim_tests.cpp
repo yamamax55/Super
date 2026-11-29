@@ -285,6 +285,10 @@ TEST_CASE("testSaveRejectsMismatch") {
         {"rival-index.json", [](nlohmann::json& j) { j["world"]["rivals"]["c03"][0] = 100; }},
         {"rival-unknown.json", [](nlohmann::json& j) { j["world"]["rivals"]["c99"] = {1000, ""}; }},
         {"rival-sale.json", [](nlohmann::json& j) { j["world"]["rivals"]["c05"][1] = "meat"; }},
+        // tasks/m3-supply: an order's supplier must be its product's main or second one, and its cost not negative.
+        {"order-supplier.json", [](nlohmann::json& j) { j["orders"][0][5] = "s99"; }},
+        {"order-other-supplier.json", [](nlohmann::json& j) { j["orders"][0][5] = "s03"; }},
+        {"order-cost.json", [](nlohmann::json& j) { j["orders"][0][6] = -1; }},
     };
     for (const Bad& b : bad) {
         const std::string f = rewrittenSave(good, b.edit, b.name);

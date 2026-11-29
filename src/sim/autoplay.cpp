@@ -22,12 +22,23 @@ void autoMorning(Game& game, bool randomPrices, std::uint64_t seed) {
         const double perDay = std::max(3.0, daysOnRecord > 0 ? static_cast<double>(recent) / daysOnRecord : 3.0);
         int onOrder = 0;
         for (const auto& o : store.orders) if (o.productId == p.id) onOrder += o.qty;
-        const SupplierDef* s = data.supplier(p.supplier);
+        // The supplier with today's lower unit cost among those without a stockout, the main one on a tie (tasks/m3-supply):
+        // the second one during a price rise or a stockout of the main one. Neither: no order.
+        std::string chosen;
+        Yen best = 0;
+        for (const std::string& id : {p.supplier, p.altSupplier}) {
+            const SupplierDef* candidate = id.empty() ? nullptr : data.supplier(id);
+            if (!candidate || supplyStopped(data.supply, id, store.day)) continue;
+            const Yen cost = orderUnitCost(p.basePrice, p.costRate, candidate->costFactor, supplyPriceFactor(data.supply, id, store.day));
+            if (chosen.empty() || cost < best) { chosen = id; best = cost; }
+        }
+        if (chosen.empty()) continue;
+        const SupplierDef* s = data.supplier(chosen);
         const int target = static_cast<int>(perDay * ((s ? s->leadDays : 1) + 2));
         int need = target - store.stock.at(p.id) - onOrder;
         if (need <= 0 || !s) continue;
         need = ((need + s->minQty - 1) / s->minQty) * s->minQty;
-        placeOrder(game, p.id, need);
+        placeOrder(game, p.id, need, chosen);
     }
     if (randomPrices) {
         for (const auto& p : data.products) {

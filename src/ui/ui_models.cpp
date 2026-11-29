@@ -117,6 +117,7 @@ std::string commandErrorText(CommandError error) {
     case CommandError::Unknown: return "その商品は取り扱っていません。";
     case CommandError::TooLarge: return "人が足りません。";
     case CommandError::NoRoom: return "棚の枠に空きがありません。先にほかの商品を外してください。";
+    case CommandError::NoSupply: return "その仕入れ先は欠品しています。ほかの仕入れ先を選んでください。";
     }
     return "できませんでした。";
 }
@@ -189,6 +190,28 @@ CompetitorTable competitorTable(const GameData& data, const VisibleStore& store,
     return table;
 }
 
+std::size_t supplierIndex(const OrderRow& row, std::size_t wanted) {
+    if (row.choices.empty()) return 0;
+    if (wanted < row.choices.size() && !row.choices[wanted].stopped) return wanted;
+    for (std::size_t i = 0; i < row.choices.size(); ++i)
+        if (!row.choices[i].stopped) return i;
+    return wanted < row.choices.size() ? wanted : 0;
+}
+
+std::size_t nextSupplierIndex(const OrderRow& row, std::size_t current) {
+    for (std::size_t step = 1; step <= row.choices.size(); ++step) {
+        const std::size_t i = (current + step) % row.choices.size();
+        if (!row.choices[i].stopped) return i;
+    }
+    return current;
+}
+
+int suggestFor(const OrderRow& row, const SupplierChoice* supplier) {
+    const int minQty = supplier ? supplier->minQty : row.minQty;
+    if (row.suggest <= 0 || minQty <= 1) return row.suggest;
+    return (row.suggest + minQty - 1) / minQty * minQty;
+}
+
 ShelfUse shelfUse(const GameData& data, const VisibleStore& store, const std::string& categoryId) {
     ShelfUse use;
     const CategoryDef* category = data.category(categoryId);
@@ -215,6 +238,14 @@ std::vector<OrderRow> orderRows(const GameData& data, const VisibleStore& store,
             row.minQty = supplier->minQty > 0 ? supplier->minQty : 1;
         } else {
             row.supplierLabel = product.supplier;
+        }
+        for (const std::string& id : {product.supplier, product.altSupplier}) {   // tasks/m3-supply
+            const SupplierDef* s = id.empty() ? nullptr : data.supplier(id);
+            if (!s) continue;
+            row.choices.push_back(SupplierChoice{s->id, s->label.empty() ? s->id : s->label, s->leadDays, s->minQty > 0 ? s->minQty : 1,
+                                                 orderUnitCost(product.basePrice, product.costRate, s->costFactor,
+                                                               supplyPriceFactor(data.supply, s->id, store.day)),
+                                                 supplyStopped(data.supply, s->id, store.day)});
         }
         row.stock = stockOf(store, product.id);
         row.inbound = static_cast<int>(inboundOf(store, product.id));

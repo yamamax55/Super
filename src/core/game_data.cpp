@@ -26,7 +26,7 @@ using nlohmann::json;
 
 // The files of the game data, in name order (the fingerprint follows this order).
 constexpr const char* const kFiles[] = {"calendar.json", "competitors.json", "effects.json", "products.json", "scenarios.json", "seasons.json",
-                                        "store.json", "town.json"};
+                                        "store.json", "supply.json", "town.json"};
 constexpr const char* const kTargets[] = {"category_rate", "comp_attraction", "markdown_scale", "reputation_delta",
                                            "store_attraction", "utility", "visit_rate", "wait_tolerance"};
 constexpr const char* const kForms[] = {"linear", "log", "saturate", "threshold"};
@@ -159,6 +159,7 @@ void readCatalog(const json& doc, GameData& data) {
         supplier.label = getText(row, "label", place);
         supplier.leadDays = static_cast<int>(getInteger(row, "leadDays", place));
         supplier.minQty = static_cast<int>(getInteger(row, "minQty", place));
+        supplier.costFactor = getNumberOr(row, "costFactor", 1.0, place);
         part.suppliers.push_back(std::move(supplier));
     }
     const json& products = getTable(doc, "products", "products.json");
@@ -176,6 +177,7 @@ void readCatalog(const json& doc, GameData& data) {
         product.costRate = getNumber(row, "costRate", place);
         product.shelfLifeDays = static_cast<int>(getInteger(row, "shelfLifeDays", place));
         product.supplier = getText(row, "supplier", place);
+        if (const json* alt = opt(row, "altSupplier")) product.altSupplier = asText(*alt, fieldAt(place, "altSupplier"));
         product.unitsPerBuyer = getNumber(row, "unitsPerBuyer", place);
         product.baseUtility = getNumber(row, "baseUtility", place);
         if (const json* shelved = opt(row, "startShelved")) product.startShelved = asFlag(*shelved, fieldAt(place, "startShelved"));
@@ -360,6 +362,26 @@ void readSeasons(const json& doc, GameData& data) {
     data.seasons = std::move(seasons);
 }
 
+// supply.json (tasks/m3-supply): the suppliers' events, sorted by id.
+void readSupply(const json& doc, GameData& data) {
+    const json& rows = getTable(doc, "events", "supply.json");
+    std::vector<SupplyEvent> events;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const json& row = rows.at(i);
+        const std::string place = itemAt("events", i);
+        SupplyEvent event;
+        event.id = getText(row, "id", place);
+        event.supplierId = getText(row, "supplier", place);
+        event.kind = getText(row, "kind", place);
+        event.from = static_cast<int>(getInteger(row, "from", place));
+        event.to = static_cast<int>(getInteger(row, "to", place));
+        event.factor = getNumber(row, "factor", place);
+        events.push_back(std::move(event));
+    }
+    sortById(events);
+    data.supply = std::move(events);
+}
+
 void readScenarios(const json& doc, GameData& data) {
     const json& rows = getTable(doc, "scenarios", "scenarios.json");
     if (rows.empty()) fail("scenarios.json: no scenario");
@@ -433,6 +455,9 @@ std::vector<std::string> collectProblems(const GameData& data) {
         const std::string place = "product " + quoted(product.id);
         if (categoryIds.count(product.category) == 0) problems.push_back(place + ": unknown category " + quoted(product.category));
         if (supplierIds.count(product.supplier) == 0) problems.push_back(place + ": unknown supplier " + quoted(product.supplier));
+        if (!product.altSupplier.empty() && (supplierIds.count(product.altSupplier) == 0 || product.altSupplier == product.supplier)) {
+            problems.push_back(place + ": altSupplier must be another known supplier " + quoted(product.altSupplier));   // m3-supply
+        }
         if (product.basePrice <= 0) problems.push_back(place + ": basePrice must be above 0 " + counted(product.basePrice));
         if (!(product.costRate >= 0.0 && product.costRate <= 1.0)) {
             problems.push_back(place + ": costRate must be within 0..1 " + counted(product.costRate));
@@ -454,6 +479,7 @@ std::vector<std::string> collectProblems(const GameData& data) {
         const std::string place = "supplier " + quoted(supplier.id);
         if (supplier.minQty < 1) problems.push_back(place + ": minQty must be 1 or more " + counted(supplier.minQty));
         if (supplier.leadDays < 0) problems.push_back(place + ": leadDays must be 0 or more " + counted(supplier.leadDays));
+        if (!(supplier.costFactor > 0.0)) problems.push_back(place + ": costFactor must be above 0 " + counted(supplier.costFactor));
     }
     const StoreDef& store = data.store;
     if (!(store.openMinute >= 0 && store.openMinute <= 12 * 60)) problems.push_back("store: openMinute must be within 0..720 " + counted(store.openMinute));
@@ -533,6 +559,9 @@ std::vector<std::string> collectProblems(const GameData& data) {
     std::vector<std::string> seasonCategories;   // tasks/m3-season
     for (const CategoryDef& category : data.categories) seasonCategories.push_back(category.id);
     for (const std::string& problem : seasonProblems(data.seasons, seasonCategories)) problems.push_back("seasons.json: " + problem);
+    std::vector<std::string> supplierList;   // tasks/m3-supply
+    for (const SupplierDef& supplier : data.suppliers) supplierList.push_back(supplier.id);
+    for (const std::string& problem : supplyProblems(data.supply, supplierList)) problems.push_back("supply.json: " + problem);
     return problems;
 }
 
@@ -622,6 +651,7 @@ DataResult loadGameData(const std::string& dir) {
     load("scenarios.json", readScenarios);
     load("competitors.json", readCompetitors);
     load("seasons.json", readSeasons);
+    load("supply.json", readSupply);
 
     for (const std::string& problem : collectProblems(result.data)) problems.push_back(problem);
     return result;

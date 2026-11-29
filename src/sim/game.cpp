@@ -6,6 +6,7 @@
 #include <array>
 #include <chrono>
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -23,7 +24,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 11;   // docs/versions.md (11: the competitors' weekly state, tasks/m3-rivals)
+constexpr int kSaveVersion = 12;   // docs/versions.md (12: the supplier and unit cost of each order, tasks/m3-supply)
 
 class Game {
 public:
@@ -107,6 +108,29 @@ void rivalNotices(Game& g, const std::map<std::string, RivalState>& before) {
         if (was != before.end() && now->second.indexPermille != was->second.indexPermille) {
             g.notices.push_back(Notice{day, k.name + (now->second.indexPermille < was->second.indexPermille ? " が値下げしました。" : " が値上げしました。"), false});
         }
+    }
+}
+
+// The morning's news of the suppliers (tasks/m3-supply): an event that starts today, and one that ended yesterday.
+void supplyNotices(Game& g) {
+    const int day = g.world.day;
+    const auto label = [&g](const SupplyEvent& e) {
+        const SupplierDef* s = g.data.supplier(e.supplierId);
+        return s ? s->label : e.supplierId;
+    };
+    for (const SupplyEvent* e : supplyEventsStarting(g.data.supply, day)) {
+        const Date to = dateOfDay(g.data.calendar, e->to);
+        const std::string until = "（" + std::to_string(to.month) + "/" + std::to_string(to.day) + " まで）";
+        if (e->kind == "price") {
+            char rise[32];
+            std::snprintf(rise, sizeof rise, "%d%%", static_cast<int>(std::lround((e->factor - 1.0) * 100.0)));
+            g.notices.push_back(Notice{day, label(*e) + "の仕入れ先が " + rise + " 値上げしました" + until + "。", true});
+        } else {
+            g.notices.push_back(Notice{day, label(*e) + "の仕入れ先が欠品しています" + until + "。ほかの仕入れ先に切り替えられます。", true});
+        }
+    }
+    for (const SupplyEvent* e : supplyEventsEnded(g.data.supply, day)) {
+        g.notices.push_back(Notice{day, label(*e) + (e->kind == "price" ? "の仕入れ先の値上げが終わりました。" : "の仕入れ先が元に戻りました。"), false});
     }
 }
 
@@ -230,7 +254,7 @@ json saveBody(const Game& g) {
     for (const auto& l : w.lots) lots.push_back({l.productId, l.qty, l.receivedDay, l.expiryDay, l.unitCost});
     j["lots"] = lots;
     json orders = json::array();
-    for (const auto& o : w.orders) orders.push_back({o.orderNo, o.productId, o.qty, o.placedDay, o.arriveDay});
+    for (const auto& o : w.orders) orders.push_back({o.orderNo, o.productId, o.qty, o.placedDay, o.arriveDay, o.supplierId, o.unitCost});
     j["orders"] = orders;
     json days = json::array();
     for (const auto& s : g.obs.days)
@@ -370,7 +394,7 @@ VisibleStore visibleStore(const Game& g) {
     v.reputationStars = std::clamp(1 + g.world.reputation / 200, 1, 5);
     v.prices = g.world.prices;
     for (const auto& p : g.data.products) v.stock[p.id] = stockOf(g.world, p.id);
-    for (const auto& o : g.world.orders) v.orders.push_back(OrderView{o.orderNo, o.productId, o.qty, o.arriveDay});
+    for (const auto& o : g.world.orders) v.orders.push_back(OrderView{o.orderNo, o.productId, o.qty, o.arriveDay, o.supplierId, o.unitCost});
     v.gameOver = g.world.gameOver;
     v.openMinute = g.world.openMinute;
     v.closeMinute = g.world.closeMinute;
@@ -406,17 +430,21 @@ CommandReceipt setPrice(Game& g, const std::string& productId, Yen price) {
     return CommandReceipt{true, CommandError::None};
 }
 
-CommandReceipt placeOrder(Game& g, const std::string& productId, int qty) {
+CommandReceipt placeOrder(Game& g, const std::string& productId, int qty, const std::string& supplierId) {
     if (g.world.gameOver) return refuse(CommandError::Locked);
     if (g.world.phase != 0) return refuse(CommandError::NotMorning);
     const ProductDef* p = g.data.product(productId);
     if (!p) return refuse(CommandError::Unknown);
-    const SupplierDef* s = g.data.supplier(p->supplier);
+    const std::string chosen = supplierId.empty() ? p->supplier : supplierId;   // tasks/m3-supply
+    if (chosen != p->supplier && chosen != p->altSupplier) return refuse(CommandError::BadValue);
+    const SupplierDef* s = g.data.supplier(chosen);
     if (!s) return refuse(CommandError::Unknown);
+    if (supplyStopped(g.data.supply, chosen, g.world.day)) return refuse(CommandError::NoSupply);
     if (qty <= 0) return refuse(CommandError::BadValue);
     if (qty < s->minQty) return refuse(CommandError::TooSmall);
     if (qty % s->minQty != 0) return refuse(CommandError::BadValue);
-    const Yen cost = unitCost(*p) * qty;
+    const Yen each = orderUnitCost(p->basePrice, p->costRate, s->costFactor, supplyPriceFactor(g.data.supply, chosen, g.world.day));
+    const Yen cost = each * qty;
     if (cost > g.world.cash) return refuse(CommandError::NoMoney);
     g.world.cash -= cost;   // paid on the day of the order (docs/detail-world-model.md section 6)
     Order o;
@@ -425,6 +453,8 @@ CommandReceipt placeOrder(Game& g, const std::string& productId, int qty) {
     o.qty = qty;
     o.placedDay = g.world.day;
     o.arriveDay = g.world.day + s->leadDays;
+    o.supplierId = chosen;
+    o.unitCost = each;
     g.world.orders.push_back(o);
     if (s->leadDays == 0) receiveOrders(g.data, g.world);   // made in the store: on the shelf for today's business
     markGuide(g, "order");   // the first morning's guidance (tasks/m1-guide)
@@ -600,6 +630,7 @@ int advance(Game& g, AdvanceMode mode) {
         beginDay(g);
         rivalNotices(g, rivalsBefore);
         seasonNotices(g);
+        supplyNotices(g);
         if (mode == AdvanceMode::OneDay) break;
         if (mode == AdvanceMode::ToWeekEnd && weekdayOfDay(g.data.calendar, g.world.day) == 0) break;   // the Monday morning
         bool stop = false;
@@ -699,8 +730,12 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
             g->world.lots.push_back(lot);
         }
         for (const auto& o : j.at("orders")) {
-            Order order{o.at(0), o.at(1), o.at(2), o.at(3), o.at(4)};
-            if (order.qty <= 0 || !data.product(order.productId) || order.arriveDay < g->world.day) {
+            Order order{o.at(0), o.at(1), o.at(2), o.at(3), o.at(4), o.at(5), o.at(6)};
+            const ProductDef* ordered = data.product(order.productId);
+            // tasks/m3-supply: the supplier is the product's main or second one, and the cost is not negative.
+            const bool supplierOk = ordered && (order.supplierId == ordered->supplier || order.supplierId == ordered->altSupplier)
+                                    && !order.supplierId.empty() && order.unitCost >= 0;
+            if (order.qty <= 0 || !ordered || order.arriveDay < g->world.day || !supplierOk) {
                 error = "保存の発注が正しくありません";
                 return nullptr;
             }

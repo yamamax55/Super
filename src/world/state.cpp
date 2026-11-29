@@ -41,7 +41,7 @@ void receiveOrders(const GameData& data, WorldState& w) {
         lot.qty = order->qty;
         lot.receivedDay = w.day;
         lot.expiryDay = p->shelfLifeDays == 0 ? INT_MAX : w.day + p->shelfLifeDays;
-        lot.unitCost = unitCost(*p);
+        lot.unitCost = order->unitCost > 0 ? order->unitCost : unitCost(*p);   // the cost paid on the order (m3-supply)
         // After the lots that are as old or older: the lots that came first stay first.
         w.lots.insert(std::upper_bound(w.lots.begin(), w.lots.end(), lot, lotBefore), lot);
     }
