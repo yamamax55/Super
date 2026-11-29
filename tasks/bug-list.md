@@ -11,3 +11,5 @@
 | B5 | 2026-11-29 | testCausalSaveResume の2回目の比べ合いの前に、150日目を越えたことを確かめていない（両方が 118〜120 日目に終わると囮の窓を回さずに合格しうる） | 1×3＝3 | tasks/m2/checks.md M15 | 未 |
 | B6 | 2026-11-29 | 保存の読み手の、品出し・棚の足りなさの拒否（負の数・従業員超え・知らないカテゴリ・範囲外）に試験の行が無い | 1×4＝4 | tasks/m1-staff-ui/checks.md R2 | 未 |
 | B7 | 2026-11-29 | データの検査の `secPerUnit < 0` と `startRegisters + startStockers` の超過に試験の行が無い | 1×3＝3 | tasks/m1-staff-ui/checks.md R3 | 未 |
+| B8 | 2026-11-29 | 全部の時間帯でレジが 0 人の日でも、閉店前の見切りでは売れる | 1×3＝3 | tasks/m1-markdown/checks.md R4 | 未 |
+| B9 | 2026-11-29 | 見切りの率が日の原因の表（観測）に残らない | 1×2＝2 | tasks/m1-markdown/checks.md R5 | 未 |
