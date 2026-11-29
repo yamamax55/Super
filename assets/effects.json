@@ -2,6 +2,7 @@
   "effects": [
     {"id": "eff_cold_cat", "target": "category_rate", "source": "weather.temp", "form": "linear", "scopeCategories": ["vegetable", "fish", "chilled"], "priorMean": -0.015, "priorSd": 0.01, "observable": true, "label": "寒い日は野菜・鮮魚・日配が売れる"},
     {"id": "eff_construction_visit", "target": "visit_rate", "source": "hidden.construction", "form": "linear", "priorMean": -0.25, "priorSd": 0.08, "observable": false, "label": "近くで工事をしていると客が減る"},
+    {"id": "eff_markdown_scale", "target": "markdown_scale", "source": "markdown.rate[c]", "form": "linear", "priorMean": 30, "priorSd": 10, "observable": true, "label": "見切りの率に客が応える速さ（%。小さいほど少しの値引きで売れる）"},
     {"id": "eff_parking_visit", "target": "visit_rate", "source": "hidden.parking", "form": "linear", "priorMean": -0.2, "priorSd": 0.1, "observable": false, "label": "近くの駐車場が閉まると客が減る"},
     {"id": "eff_school_cat", "target": "category_rate", "source": "hidden.school", "form": "linear", "scopeCategories": ["snack"], "priorMean": 0.3, "priorSd": 0.1, "observable": false, "label": "学校の行事の日は菓子が売れる"},
     {"id": "eff_fresh_util", "target": "utility", "source": "stock.freshness[p]", "form": "linear", "scopeCategories": ["vegetable", "fruit", "meat", "fish", "deli", "dairy", "chilled", "bread"], "priorMean": -1.2, "priorSd": 0.5, "observable": true, "label": "入荷から日が経った商品は選ばれにくい"},

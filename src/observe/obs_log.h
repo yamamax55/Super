@@ -17,7 +17,10 @@ struct DaySummary {
     std::array<double, 3> waitMinutes{};   // the mean wait at the registers by band (tasks/m1-staff)
     int waitedTooLong = 0;                 // visitors who waited too long or found no register (what the staff hear)
 };
-struct ProductDay { int day = 0; std::string productId; std::array<int, 3> sold{}; std::array<bool, 3> stockout{}; Yen revenue = 0; int discarded = 0; };
+struct ProductDay {
+    int day = 0; std::string productId; std::array<int, 3> sold{}; std::array<bool, 3> stockout{}; Yen revenue = 0; int discarded = 0;
+    int markdownSold = 0;   // sold before closing at the markdown (tasks/m1-markdown)
+};
 struct DayCauses { int day = 0; Causes causes; };   // observable causes only
 // A hint from 「聞き込み」 (tasks/m2): the revealed effect is the real hidden one or a decoy; the log cannot tell which.
 struct Hint { int day = 0; std::string effectId; std::string text; };

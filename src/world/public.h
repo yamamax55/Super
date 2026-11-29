@@ -21,6 +21,7 @@ struct VisibleStore {
     int registers[3] = {0, 0, 0};          // the staff at the registers by band
     int stockers[3] = {0, 0, 0};           // the stocking staff by band (tasks/m1-staff-ui)
     std::map<std::string, double> shelfGaps;   // categoryId -> yesterday's shelf gap above 0 (observed as shelf.gap[c])
+    std::map<std::string, int> markdown;       // categoryId -> the markdown before closing, 1..90 % (tasks/m1-markdown)
     int staffCount = 0, maxHoursPerDay = 0;
     bool gameOver = false;
 };

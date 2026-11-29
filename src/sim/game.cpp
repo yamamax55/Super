@@ -21,7 +21,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 5;   // docs/versions.md (5: the stocking staff and the shelf gaps, tasks/m1-staff-ui)
+constexpr int kSaveVersion = 6;   // docs/versions.md (6: the markdown before closing, tasks/m1-markdown)
 
 class Game {
 public:
@@ -114,7 +114,8 @@ json saveBody(const Game& g) {
     j["world"] = {{"day", w.day}, {"phase", w.phase}, {"cash", w.cash}, {"reputation", w.reputation}, {"reputationCarry", w.reputationCarry}, {"prices", w.prices},
                   {"nextOrderNo", w.nextOrderNo}, {"stockoutBandsPrev", w.stockoutBandsPrev}, {"gameOver", w.gameOver},
                   {"openMinute", w.openMinute}, {"closeMinute", w.closeMinute}, {"registers", w.registers},
-                  {"stockers", w.stockers}, {"shelfGapPrev", w.shelfGapPrev}};
+                  {"stockers", w.stockers}, {"shelfGapPrev", w.shelfGapPrev},
+                  {"markdown", w.markdown}};
     json lots = json::array();
     for (const auto& l : w.lots) lots.push_back({l.productId, l.qty, l.receivedDay, l.expiryDay, l.unitCost});
     j["lots"] = lots;
@@ -126,7 +127,8 @@ json saveBody(const Game& g) {
         days.push_back({s.day, s.rain, s.maxTemp, s.weekend, s.payday, s.customers, s.revenue, s.grossMargin, s.waste, s.costs, s.cashEnd,
                         s.waitMinutes, s.waitedTooLong});
     json products = json::array();
-    for (const auto& p : g.obs.products) products.push_back({p.day, p.productId, p.sold, p.stockout, p.revenue, p.discarded});
+    for (const auto& p : g.obs.products)
+        products.push_back({p.day, p.productId, p.sold, p.stockout, p.revenue, p.discarded, p.markdownSold});
     json causes = json::array();
     for (const auto& c : g.obs.causes) causes.push_back({c.day, c.causes});
     j["obs"] = {{"days", days}, {"products", products}, {"causes", causes}};
@@ -254,6 +256,7 @@ VisibleStore visibleStore(const Game& g) {
         v.stockers[band] = g.world.stockers[band];
     }
     v.shelfGaps = g.world.shelfGapPrev;
+    v.markdown = g.world.markdown;
     v.staffCount = g.data.store.staffCount;
     v.maxHoursPerDay = g.data.store.maxHoursPerDay;
     return v;
@@ -309,6 +312,16 @@ CommandReceipt setBusinessHours(Game& g, int openMinute, int closeMinute) {
 }
 
 CommandReceipt setRegisters(Game& g, int band, int count) { return setRole(g, true, band, count); }
+
+CommandReceipt setMarkdown(Game& g, const std::string& categoryId, int percent) {
+    if (g.world.gameOver) return refuse(CommandError::Locked);
+    if (g.world.phase != 0) return refuse(CommandError::NotMorning);
+    if (!g.data.category(categoryId)) return refuse(CommandError::Unknown);
+    if (percent < 0 || percent > kMaxMarkdown) return refuse(CommandError::BadValue);
+    if (percent == 0) g.world.markdown.erase(categoryId);
+    else g.world.markdown[categoryId] = percent;
+    return CommandReceipt{true, CommandError::None};
+}
 CommandReceipt setStockers(Game& g, int band, int count) { return setRole(g, false, band, count); }
 
 int advance(Game& g, AdvanceMode mode) {
@@ -393,11 +406,13 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         g->world.registers = w.at("registers").get<std::array<int, 3>>();
         g->world.stockers = w.at("stockers").get<std::array<int, 3>>();
         g->world.shelfGapPrev = w.at("shelfGapPrev").get<std::map<std::string, double>>();
+        g->world.markdown = w.at("markdown").get<std::map<std::string, int>>();
         const auto& reg = g->world.registers;
         const auto& stk = g->world.stockers;
         bool counted = true;   // no negative count; staffable checks the sums against staffCount before its search (m1-staff R2)
         for (std::size_t b = 0; b < 3; ++b) counted = counted && reg[b] >= 0 && stk[b] >= 0;
         for (const auto& [category, gap] : g->world.shelfGapPrev) counted = counted && data.category(category) && gap > 0.0 && gap <= 1.0;
+        for (const auto& [category, rate] : g->world.markdown) counted = counted && data.category(category) && rate >= 1 && rate <= kMaxMarkdown;
         if (!validHours(g->world.openMinute, g->world.closeMinute) || !counted || !staffable(data, g->world, reg, stk)) {
             error = "保存の人の配置が正しくありません";
             return nullptr;
@@ -424,7 +439,7 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
             g->obs.days.push_back(d);
         }
         for (const auto& p : j.at("obs").at("products"))
-            g->obs.products.push_back(ProductDay{p[0], p[1], p[2].get<std::array<int, 3>>(), p[3].get<std::array<bool, 3>>(), p[4], p[5]});
+            g->obs.products.push_back(ProductDay{p[0], p[1], p[2].get<std::array<int, 3>>(), p[3].get<std::array<bool, 3>>(), p[4], p[5], p[6]});
         for (const auto& c : j.at("obs").at("causes")) g->obs.causes.push_back(DayCauses{c[0], c[1].get<Causes>()});
         for (const auto& n : j.at("notices")) g->notices.push_back(Notice{n[0], n[1], n[2]});
         g->mode = j.at("mode") == "causal" ? GameMode::Causal : GameMode::Basic;

@@ -43,6 +43,7 @@ void recordDay(const GameData& data, const DayResult& result, const WorldState& 
         product.sold = sale.sold;
         product.stockout = sale.stockout;
         product.revenue = sale.revenue;
+        product.markdownSold = sale.markdownSold;
         log.products.push_back(product);
     }
     for (const Discard& discard : result.discards) {   // this morning's discards go to the product's row of the day

@@ -28,6 +28,7 @@ struct WorldState {
     std::array<int, 3> registers{};                    // the staff at the registers by band
     std::array<int, 3> stockers{};                     // the stocking staff by band (tasks/m1-staff-ui)
     std::map<std::string, double> shelfGapPrev;        // categoryId -> yesterday's shelf gap (0..1), only those above 0
+    std::map<std::string, int> markdown;               // categoryId -> the markdown before closing, 1..90 % (tasks/m1-markdown)
     bool gameOver = false;
 };
 

@@ -393,4 +393,16 @@ StaffModel staffModel(const GameData& data, const VisibleStore& store, const Obs
     return model;
 }
 
+int markdownSoldLastDay(const GameData& data, const ObsLog& obs, const std::string& categoryId) {
+    if (obs.days.empty()) return 0;
+    const int day = obs.days.back().day;
+    int units = 0;
+    for (const ProductDay& row : obs.products) {
+        if (row.day != day) continue;
+        const ProductDef* product = data.product(row.productId);
+        if (product && product->category == categoryId) units += row.markdownSold;
+    }
+    return units;
+}
+
 }  // namespace sm

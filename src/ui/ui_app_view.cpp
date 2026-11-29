@@ -213,6 +213,20 @@ public:
                 return true;
             }
             error = "scene game-month: the game could not be made";
+        } else if (scene == "markdown-week") {
+            // A week with the fresh categories marked down 20% before closing; the products window shows the vegetables.
+            startGame(newSceneGame(data_));
+            if (game_) {
+                for (const char* category : {"vegetable", "fruit", "meat", "fish", "deli", "dairy", "chilled", "bread"})
+                    setMarkdown(*game_, category, 20);
+                for (int i = 0; i < 7; ++i) {
+                    autoMorning(*game_, true, beliefSeed(*game_));
+                    advance(*game_, AdvanceMode::OneDay);
+                }
+                productsCategory_ = "vegetable";
+                return true;
+            }
+            error = "scene markdown-week: the game could not be made";
         } else if (scene == "staff-day2") {
             // The second morning: the staff window with yesterday's waits, beside the products and the orders.
             startGame(newSceneGame(data_));
@@ -254,7 +268,8 @@ public:
         const bool causalDay = scene == "causal-day1";
         const bool result = scene == "experiment-result";
         const bool staff = scene == "staff-day2";
-        if (!desk && !month && !causalDay && !result && !staff) return problems;
+        const bool markdown = scene == "markdown-week";
+        if (!desk && !month && !causalDay && !result && !staff && !markdown) return problems;
         if (!game_) {
             problems.push_back(scene + ": there is no game");
             return problems;
@@ -265,6 +280,12 @@ public:
         if ((causalDay || result) && gameMode(*game_) != GameMode::Causal)
             problems.push_back(scene + ": the game is not in the causal mode");
         if (causalDay && !sceneInquired_) problems.push_back("causal-day1: the inquiry was refused");
+        if (markdown) {
+            int sold = 0;
+            for (const ProductDay& row : observations(*game_).products) sold += row.markdownSold;
+            if (sold <= 0) problems.push_back("markdown-week: nothing was sold at the markdown");
+            if (visibleStore(*game_).markdown.count("vegetable") == 0) problems.push_back("markdown-week: the vegetables have no markdown");
+        }
         if (staff) {
             if (visibleStore(*game_).day != 1) problems.push_back("staff-day2: the day is not the second one");
             if (!staffModel(data_, visibleStore(*game_), observations(*game_)).hasYesterday)
@@ -865,6 +886,27 @@ private:
             const std::vector<ProductRow> rows = productRows(data_, store, obs, productsCategory_);
             ImGui::SameLine();
             ImGui::TextDisabled("%d 件", static_cast<int>(rows.size()));
+            if (picked) {
+                // The category's markdown before closing (tasks/m1-markdown): 10% a step, sent at once.
+                const auto current = store.markdown.find(picked->id);
+                const int rate = current == store.markdown.end() ? 0 : current->second;
+                const auto setRate = [this, picked](int to) {
+                    const CommandReceipt receipt = setMarkdown(*game_, picked->id, to);
+                    productsMessage_ = receipt.accepted ? std::string() : commandErrorText(receipt.error);
+                    productsError_ = !receipt.accepted;
+                };
+                ImGui::TextUnformatted("見切り（期限が明日までの品を閉店前に）");
+                ImGui::SameLine();
+                ImGui::PushID("markdown");
+                if (ImGui::SmallButton("-") && rate > 0) setRate((std::max)(0, rate - 10));
+                ImGui::SameLine();
+                ImGui::Text("%d%%", rate);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("+") && rate < kMaxMarkdown) setRate((std::min)(kMaxMarkdown, rate + 10));
+                ImGui::PopID();
+                ImGui::SameLine();
+                ImGui::TextDisabled("昨日 見切りで %d 個", markdownSoldLastDay(data_, obs, picked->id));
+            }
 
             // The table fills the window above its last line, the answer to the last command.
             const ImVec2 avail = ImGui::GetContentRegionAvail();
@@ -1470,7 +1512,7 @@ private:
 }  // namespace
 
 std::vector<std::string> uiSceneNames() {
-    return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2"};
+    return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2", "markdown-week"};
 }
 
 std::unique_ptr<UiApp> makeUiApp(const UiAppConfig& config, std::string& error) {

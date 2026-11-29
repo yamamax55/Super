@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include "core/rng.h"
 #include "model/demand.h"
 #include "model/queue.h"
@@ -109,6 +110,41 @@ void startMorning(const GameData& data, std::uint64_t seed, WorldState& w, DayRe
     out.day = w.day;
 }
 
+void sellMarkdown(const GameData& data, const TrueParams& truth, std::uint64_t seed, WorldState& w, DayResult& out) {
+    if (w.markdown.empty()) return;
+    const auto scaleCoef = truth.coefs.find("eff_markdown_scale");
+    const double scale = std::max(5.0, scaleCoef != truth.coefs.end() ? scaleCoef->second : 30.0);
+    const int day = w.day;
+    for (const ProductDef& p : data.products) {   // id order
+        const auto rate = w.markdown.find(p.category);
+        if (rate == w.markdown.end() || rate->second <= 0) continue;
+        const auto eligible = [day, &p](const Lot& lot) { return lot.productId == p.id && lot.qty > 0 && lot.expiryDay <= day + 1; };
+        int units = 0;
+        for (const Lot& lot : w.lots) if (eligible(lot)) units += lot.qty;
+        if (units <= 0) continue;
+        const double share = 1.0 - std::exp(-static_cast<double>(rate->second) / scale);
+        units = std::min(units, poissonDraw(static_cast<double>(units) * share, seed, "markdown", p.id, day));
+        if (units <= 0) continue;
+        Yen cost = 0;
+        int left = units;   // the lots are in receivedDay order within the product: the oldest go first
+        for (auto it = w.lots.begin(); it != w.lots.end() && left > 0;) {
+            if (!eligible(*it)) { ++it; continue; }
+            const int take = std::min(left, it->qty);
+            it->qty -= take;
+            left -= take;
+            cost += static_cast<Yen>(take) * it->unitCost;
+            it = it->qty == 0 ? w.lots.erase(it) : std::next(it);
+        }
+        const Yen unitPrice = (priceOf(w, p) * (100 - rate->second) + 50) / 100;
+        ProductSale& sale = out.sales[p.id];
+        sale.markdownSold = units;
+        sale.revenue += static_cast<Yen>(units) * unitPrice;
+        sale.cost += cost;
+        out.revenue += static_cast<Yen>(units) * unitPrice;
+        out.cost += cost;
+    }
+}
+
 void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uint64_t seed, WorldState& w, DayResult& out) {
     runBusinessAndClose(data, truth, seed, w, out, Causes{});
 }
@@ -203,6 +239,8 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
             }
         }
     }
+
+    sellMarkdown(data, truth, seed, w, out);   // section 5.4: before closing, after the evening band
 
     // Tomorrow's shelf gaps (section 5.2): the units sold against the stocking staff's hours.
     std::map<std::string, double> secPerUnit;

@@ -24,8 +24,8 @@ using nlohmann::json;
 
 // The files of the game data, in name order (the fingerprint follows this order).
 constexpr const char* const kFiles[] = {"calendar.json", "effects.json", "products.json", "store.json", "town.json"};
-constexpr const char* const kTargets[] = {"category_rate", "reputation_delta", "store_attraction", "utility", "visit_rate",
-                                           "wait_tolerance"};
+constexpr const char* const kTargets[] = {"category_rate", "markdown_scale", "reputation_delta", "store_attraction", "utility",
+                                           "visit_rate", "wait_tolerance"};
 constexpr const char* const kForms[] = {"linear", "log", "saturate", "threshold"};
 
 std::string hex16(std::uint64_t value) {
