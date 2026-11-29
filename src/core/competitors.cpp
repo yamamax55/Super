@@ -62,4 +62,39 @@ std::vector<std::string> competitorProblems(const std::vector<CompetitorDef>& co
     return problems;
 }
 
+double competitorStartWeight(const CompetitorDef& competitor, const SegmentDef& segment, const std::string& districtId) {
+    const auto km = competitor.districtKm.find(districtId);
+    return std::exp(competitor.baseAttraction - segment.distCoef * (km != competitor.districtKm.end() ? km->second : 0.0));
+}
+
+double homeWeight(const GameData& data, const SegmentDef& segment, const std::string& districtId) {
+    double weight = std::exp(data.store.outsideAttraction);
+    for (const CompetitorDef& competitor : data.competitors) weight -= competitorStartWeight(competitor, segment, districtId);   // id order
+    return weight;
+}
+
+std::vector<std::string> competitorShareProblems(const GameData& data) {
+    std::vector<std::string> problems;
+    for (const CompetitorDef& competitor : data.competitors) {
+        for (const DistrictDef& district : data.districts) {
+            const auto km = competitor.districtKm.find(district.id);
+            if (km == competitor.districtKm.end()) {
+                problems.push_back(problemStart(competitor) + "no distance from district \"" + district.id + "\"");
+            } else if (!(km->second >= 0.0)) {
+                problems.push_back(problemStart(competitor) + "a negative distance from district \"" + district.id + "\"");
+            }
+        }
+    }
+    for (const SegmentDef& segment : data.segments) {
+        if (!(segment.distCoef >= 0.0)) problems.push_back("segment \"" + segment.id + "\": distCoef must be 0 or more");
+        for (const DistrictDef& district : data.districts) {
+            if (!(homeWeight(data, segment, district.id) > 0.0)) {
+                problems.push_back("segment \"" + segment.id + "\" in district \"" + district.id
+                                   + "\": the competitors leave nothing to staying home (outsideAttraction)");
+            }
+        }
+    }
+    return problems;
+}
+
 }  // namespace sm

@@ -16,14 +16,15 @@ double effectValue(const EffectDef& e, double coef, double x);
 // Whether e applies to the segment / category / band (empty scope or "*" matches all; an empty argument matches only "all" scopes).
 bool effectInScope(const EffectDef& e, const std::string& segment, const std::string& category, int band);
 // The source name of e for an item: e.source with "[p]" replaced by "[<productId>]", "[c]" by "[<categoryId>]" and "[d]" by
-// "[<districtId>]" (tasks/m1-flyer).
+// "[<districtId>]" (tasks/m1-flyer) and "[k]" by "[<competitorId>]" (tasks/m3-compete).
 std::string sourceKey(const EffectDef& e, const std::string& productId, const std::string& categoryId,
-                      const std::string& districtId = std::string());
+                      const std::string& districtId = std::string(), const std::string& competitorId = std::string());
 // Sum over the effects with this target in scope, in effect id order: effectValue(e, coefs[e.id], causes[sourceKey(...)]),
 // times the segment's priceSens for an effect with segmentScale "priceSens" (B1).
-// districtId: the district of a visit_rate call (model/demand.cpp), for the sources with "[d]".
+// districtId: the district of a visit_rate call (model/demand.cpp), for the sources with "[d]"; competitorId: the competitor
+// of a comp_attraction call, for the sources with "[k]".
 double targetSum(const GameData& data, const Coefs& coefs, const Causes& causes, const std::string& target,
                  const std::string& segment, const std::string& category, const std::string& productId, int band,
-                 const std::string& districtId = std::string());
+                 const std::string& districtId = std::string(), const std::string& competitorId = std::string());
 
 }  // namespace sm

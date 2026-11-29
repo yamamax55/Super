@@ -61,6 +61,9 @@ Causes dayCauses(const GameData& data, const WorldState& w, const Weather& weath
     causes["weather.temp"] = static_cast<double>(weather.maxTemp - 20);
     causes["cal.weekend"] = isWeekend(data.calendar, w.day) ? 1.0 : 0.0;
     causes["cal.payday"] = isPaydayEffect(data.calendar, w.day) ? 1.0 : 0.0;
+    // Each competitor's price move: ln(its price index / its first one) (tasks/m3-compete). 0 until the competitors move their
+    // prices (M3 stage B); a cause missing from a record reads as 0 too, so it is no move.
+    for (const CompetitorDef& competitor : data.competitors) causes["comp.price_move[" + competitor.id + "]"] = 0.0;
 
     // Every price tag over the base price, and their mean: the store's price image.
     double ratioSum = 0.0;

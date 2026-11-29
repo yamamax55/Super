@@ -9,6 +9,8 @@ namespace sm {
 struct CompetitorDef {
     std::string id, name, strategy, note;      // UTF-8; name is the shown name
     double distanceKm = 0.0;                   // from our store, shown only
+    std::map<std::string, double> districtKm;  // district id -> km from the district (tasks/m3-compete)
+    double baseAttraction = 0.0;               // its attraction before distance and price moves
     double priceIndex = 1.0;                   // its prices against our standard prices
     std::vector<std::string> categories;       // the categories it sells; empty: all
     std::map<std::string, double> categoryIndex;   // category id -> a further index (default 1)

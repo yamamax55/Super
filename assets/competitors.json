@@ -6,6 +6,8 @@
       "strategy": "品揃えが広く、週末のチラシと大型の売り場で客を集める",
       "note": "郊外の大型店。距離は遠いが週末に強い",
       "distanceKm": 4.5,
+      "districtKm": {"danchi": 4.0, "east": 5.0, "north": 2.5, "station": 4.5},
+      "baseAttraction": -1.2,
       "priceIndex": 1.0,
       "categories": [],
       "categoryIndex": {}
@@ -16,6 +18,8 @@
       "strategy": "大容量・冷凍食品・輸入品が安い。生鮮は弱い",
       "note": "値段に敏い客層を取る",
       "distanceKm": 1.8,
+      "districtKm": {"danchi": 1.5, "east": 2.0, "north": 2.5, "station": 1.0},
+      "baseAttraction": -3.0,
       "priceIndex": 0.85,
       "categories": [
         "vegetable", "meat", "dairy", "chilled", "bread", "rice",
@@ -29,6 +33,8 @@
       "strategy": "チラシを打たず、毎日安い。他店より高ければ値下げする方針",
       "note": "自店の値下げに反応する（M3 の AI）",
       "distanceKm": 1.2,
+      "districtKm": {"danchi": 1.0, "east": 1.5, "north": 2.0, "station": 0.8},
+      "baseAttraction": -2.8,
       "priceIndex": 0.9,
       "categories": [],
       "categoryIndex": {}
@@ -39,6 +45,8 @@
       "strategy": "値段は高いが品質と珍しい品で選ばれる",
       "note": "高い所得の客層を取る",
       "distanceKm": 2.5,
+      "districtKm": {"danchi": 3.0, "east": 2.5, "north": 3.5, "station": 0.5},
+      "baseAttraction": -3.4,
       "priceIndex": 1.2,
       "categories": [
         "vegetable", "fruit", "meat", "fish", "deli", "dairy", "chilled",
@@ -52,6 +60,8 @@
       "strategy": "日用品・飲料・菓子を安く売り、客を呼ぶ",
       "note": "日用品・飲料・菓子だけで競う",
       "distanceKm": 0.6,
+      "districtKm": {"danchi": 0.5, "east": 0.8, "north": 1.5, "station": 0.6},
+      "baseAttraction": -3.6,
       "priceIndex": 0.92,
       "categories": ["beverage", "household", "snack"],
       "categoryIndex": {"household": 0.9}

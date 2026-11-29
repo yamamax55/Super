@@ -22,4 +22,14 @@ Yen competitorPrice(const CompetitorDef& competitor, const ProductDef& product);
 std::vector<std::string> competitorProblems(const std::vector<CompetitorDef>& competitors,
                                             const std::vector<CategoryDef>& categories);
 
+// The competitor's weight in a visitor's choice of store before any price move (tasks/m3-compete, docs/detail-world-model.md
+// section 4.1): exp(baseAttraction - distCoef of the segment x km from the district). A district not listed counts as 0 km.
+double competitorStartWeight(const CompetitorDef& competitor, const SegmentDef& segment, const std::string& districtId);
+// The weight of staying home: exp(outsideAttraction) minus every competitor's start weight. With no competitor it is
+// exp(outsideAttraction), so the first share of our store is the same as with the outside alone. Not above 0: a data problem.
+double homeWeight(const GameData& data, const SegmentDef& segment, const std::string& districtId);
+// The problems of the competitors' part of the choice of store: a district without a distance or a negative one, a negative
+// distCoef, and a segment and district where the competitors' start weights leave nothing to staying home.
+std::vector<std::string> competitorShareProblems(const GameData& data);
+
 }  // namespace sm

@@ -33,6 +33,7 @@ struct SegmentDef {
     std::string id, label;
     double priceSens = 1.0;                       // multiplies the effects with segmentScale "priceSens" (eff_price_util)
     double baseWaitTolerance = 5.0;               // minutes at the registers before the wait is too long (tasks/m1-staff)
+    double distCoef = 0.0;                        // how much a km to a competitor lowers its attraction (tasks/m3-compete)
     double baseVisit[3] = {0.0, 0.0, 0.0};        // log visits per household-hour, by band
     std::map<std::string, double> baseCategory;   // category id -> log rate of buying the category
 };
