@@ -9,7 +9,7 @@
 ## 範囲
 - 命令 `setFlyer(game, plan)`：朝だけ。`plan = {items: [{productId, price}], districts: [id]}`。次の月曜から7日の計画を置き換える（品も地区も空なら取りやめ）。
   - 品は `store.json` の `flyerMaxItems`（20）まで（超えると `TooLarge`）。同じ品の重なり・値段が基準の 0.3〜3 倍の外は `BadValue`。知らない品・地区は `Unknown`。品があって地区が無い（またはその逆）は `BadValue`。
-  - 費用 = 配る地区の世帯数の和 × `flyerCostPerHousehold`（8 円）。今の資金を超えると `NoMoney`。
+  - 費用 = 配る地区の世帯数の和 × `flyerCostPerHousehold`（3 円。初めは 8 円で考えたが、計測で損になったので 3 円にした。progress.md）。今の資金を超えると `NoMoney`。
 - 月曜の朝に次の計画が今週のチラシになり、その日の閉店で費用を払う（日の費用に入る）。7日の間、特売の値段が値札を上書きし、原因 `flyer.item[p]`（品）と `flyer.reach[d]`（地区）が 1 になる。
 - 効果：`eff_flyer_visit`（visit_rate、`flyer.reach[d]`、saturate scale 1、0.25・0.12）。地区ごとの来店の式に効く（効果の原因の `[d]` を地区の ID に置き換える）。`eff_flyer_util`（utility、`flyer.item[p]`、linear、0.6・0.3）。
 - チラシの窓 `###flyer`：今週と次の週のチラシ、下書き（カテゴリ→品→値段で足す、外す）、地区の選び、費用の見込み、「この内容で出す」「やめる」。朝の机に「チラシ」のボタン。

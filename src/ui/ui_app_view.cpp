@@ -388,6 +388,7 @@ private:
         whatIfKey_.clear();
         whatIfResult_ = WhatIfResult{};
         sceneInquired_ = false;
+        sceneFlyerSent_ = false;
     }
     void startGame(GamePtr game) {
         game_ = std::move(game);
@@ -1667,8 +1668,8 @@ private:
     Draft whatIfPrice_;                    // the new price; base: the price tag the draft was made from
     std::string whatIfKey_;                // what whatIfResult_ was computed from (empty: nothing yet)
     WhatIfResult whatIfResult_;
-    bool sceneInquired_ = false;
-    bool sceneFlyerSent_ = false;          // the scene flyer-week: the flyer was accepted           // the scene causal-day1: 「聞き込み」 was accepted
+    bool sceneInquired_ = false;           // the scene causal-day1: 「聞き込み」 was accepted
+    bool sceneFlyerSent_ = false;          // the scene flyer-week: the flyer was accepted
 };
 
 }  // namespace

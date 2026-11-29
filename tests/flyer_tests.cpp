@@ -1,9 +1,11 @@
 // The weekly flyer (tasks/m1-flyer): the command's bounds, the week it runs, its sale price, its causes and its cost.
 #include "vendor/doctest/doctest.h"
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
+#include "belief/why.h"
 #include "sim/public.h"
 #include "test_paths.h"
 
@@ -69,6 +71,24 @@ TEST_CASE("testFlyerBoundaries") {
     auto q = newGame(poor, 5);
     CHECK(setFlyer(*q, plan(100)).error == CommandError::NoMoney);
 
+    // S (flyer review P2, 2 x 4 = 8): saved on a Monday morning after the flyer took over and before its closing paid it, a
+    // game resumes to the same state and pays the flyer once, as the game that went on.
+    {
+        auto s = newGame(data, 5);
+        REQUIRE(setFlyer(*s, plan(100)).accepted);
+        for (int i = 0; i < 4; ++i) advance(*s, AdvanceMode::OneDay);
+        REQUIRE(visibleStore(*s).flyerNow.startDay == visibleStore(*s).day);
+        std::string error;
+        const std::string file = (std::filesystem::path(test::repoDir()) / "work" / "tests-tmp" / "flyer-monday.json").string();
+        std::filesystem::create_directories(std::filesystem::path(file).parent_path());
+        REQUIRE(saveGame(*s, file, error));
+        auto r = loadGame(data, file, error);
+        REQUIRE_MESSAGE(r, error);
+        CHECK(stateHash(*r) == stateHash(*s));
+        for (int i = 0; i < 8; ++i) { advance(*s, AdvanceMode::OneDay); advance(*r, AdvanceMode::OneDay); }
+        CHECK(stateHash(*r) == stateHash(*s));
+    }
+
     // (b) The week: planned on day 0 for days 4..10. Before day 4 no flyer cause; on days 4 and 10 the item and the district are
     // flyer causes and the tag is the sale price; day 11 is back to the tag. The cost is paid on day 4 only.
     REQUIRE(setFlyer(*g, plan(100)).accepted);
@@ -87,6 +107,12 @@ TEST_CASE("testFlyerBoundaries") {
     }
     CHECK(causeOn(log, 11, ratio) == doctest::Approx(120.0 / 158.0));   // next week's flyer from day 11
     CHECK(log.summary(4)->costs == log.summary(5)->costs + cost);
+    // 「なぜ？」 names the flyer's visits on its first day (the flyer review's P1 claimed otherwise; checked with the real data).
+    const WhyResult why = explainCustomers(data, beliefs(*g), log, 4);
+    REQUIRE(why.available);
+    bool named = false;
+    for (const WhyPart& part : why.parts) named = named || (part.effectId == "eff_flyer_visit" && part.logContribution > 0.0);
+    CHECK(named);
     CHECK(visibleStore(*g).flyerNow.startDay == 11);
     CHECK(visibleStore(*g).flyerNext.startDay == -1);
 }
