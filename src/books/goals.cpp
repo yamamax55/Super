@@ -1,5 +1,7 @@
 #include "books/goals.h"
 
+#include <cmath>
+
 namespace sm {
 
 GoalCheck checkGoals(const MonthGoals& goals, const LedgerTotals& month) {
@@ -15,7 +17,10 @@ GoalCheck checkGoals(const MonthGoals& goals, const LedgerTotals& month) {
 
     check.grossMargin = month.grossMargin >= goals.grossMargin;
     check.customers = check.customersPerDay >= goals.customersPerDay;
-    check.waste = check.wasteRatePct <= goals.wasteRatePct;
+    // The waste rate is judged as whole numbers, in hundredths of a percent (tasks/m1-sweep B16): 7 on 1,000 is 0.7 percent
+    // exactly, which as doubles is just above 0.7. Without revenue: reached without waste, not with any.
+    const long long bp = std::llround(goals.wasteRatePct * 100.0);
+    check.waste = month.waste * 10000 <= bp * month.revenue;
     return check;
 }
 

@@ -3,6 +3,7 @@
 Exit 0 when there is no violation, 1 otherwise. Usage: python3 scripts/check_layers.py
 """
 import pathlib
+import posixpath
 import re
 import sys
 
@@ -20,6 +21,8 @@ RULES = [
     ("core", "world/", set()), ("core", "belief/", set()), ("core", "model/", set()), ("core", "sim/", set()),
     ("ui", "sim/", {"sim/public.h", "sim/autoplay.h"}),
     ("belief", "sim/", set()),
+    # books/ reads the record and the goals only; the world does not read the books (tasks/m1-books).
+    ("books", "world/", set()), ("books", "sim/", set()), ("books", "belief/", set()), ("world", "books/", set()),
     # The world's seed and the draws stay in world/ and sim/ (docs/detail-world-model.md 3.5): the screens do not draw.
     ("ui", "core/rng.h", set()),
     # observe/record.h reaches world/state.h and world/true_params.h through world/day.h: only sim/ may include it.
@@ -42,8 +45,11 @@ for path in sorted(src.rglob("*")):
         m = inc.match(line)
         if not m:
             continue
-        # Relative paths are resolved against the including file's folder, then made relative to src/ ("../world/x.h").
+        # Relative paths are resolved against the including file's folder, then made relative to src/ ("../world/x.h"). A ".."
+        # in the middle is read against src/ too, where the compiler looks next: "belief/../world/state.h" is "world/state.h".
         target = m.group(2)
+        if ".." in target.split("/"):
+            target = posixpath.normpath(target)
         if target.startswith("."):
             resolved = (path.parent / target).resolve()
             try:

@@ -51,9 +51,12 @@ void recordDay(const GameData& data, const DayResult& result, const WorldState& 
         log.products.push_back(product);
     }
     for (const Discard& discard : result.discards) {   // this morning's discards go to the product's row of the day
-        for (ProductDay& product : log.products) {
-            if (product.day == result.day && product.productId == discard.productId) product.discarded += discard.qty;
-        }
+        // The log is in day, then product id order: a product that did not sell today gets a row of its own before the first
+        // later one (tasks/m1-sweep B2), with nothing sold.
+        auto it = log.products.begin();
+        while (it != log.products.end() && (it->day < result.day || (it->day == result.day && it->productId < discard.productId))) ++it;
+        if (it != log.products.end() && it->day == result.day && it->productId == discard.productId) it->discarded += discard.qty;
+        else log.products.insert(it, ProductDay{result.day, discard.productId, {}, {}, 0, discard.qty, 0});
     }
     // The information wall (review P1, tasks/mvp/checks.md M13): the store manager sees the reputation as five stars, never the
     // inner 0..1000 value (with it the true coefficient of the reputation's move could be read back from two days).

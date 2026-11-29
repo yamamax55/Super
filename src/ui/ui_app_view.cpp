@@ -1041,7 +1041,8 @@ private:
     }
 
     // The first morning's cards (detail-ui.md U5, tasks/m1-guide): the first card not done is lit and shows its text; the done
-    // ones are dimmed. 「開く」 opens the card's window, the other button marks it done; nothing has to be done in order.
+    // ones are dimmed. 「開く」 opens the card's window, the other button marks it done (the day's card: advances one day);
+    // nothing has to be done in order.
     void drawGuide() {
         const GuideView view = guide(*game_);
         if (!view.visible) return;
@@ -1060,7 +1061,13 @@ private:
                 ImGui::TextWrapped("%s", card.body.c_str());
                 if (!card.open.empty() && ImGui::SmallButton("開く")) openGuideWindow(card.open);
                 if (!card.open.empty()) ImGui::SameLine();
-                if (ImGui::SmallButton(card.open.empty() ? "見た" : "今日はこのままでよい")) acknowledgeGuide(*game_, static_cast<int>(i));
+                // The card done by a passing day (doneWhen "advance", tasks/m1-sweep B18) advances one day instead of marking
+                // itself done: the day marks it.
+                if (card.doneWhen == "advance") {
+                    if (ImGui::SmallButton("1日進める")) advanceGame(AdvanceMode::OneDay);
+                } else if (ImGui::SmallButton(card.open.empty() ? "見た" : "今日はこのままでよい")) {
+                    acknowledgeGuide(*game_, static_cast<int>(i));
+                }
             }
             ImGui::PopID();
         }
@@ -1841,8 +1848,8 @@ private:
     WhatIfResult whatIfResult_;
     bool sceneInquired_ = false;           // the scene causal-day1: 「聞き込み」 was accepted
     bool sceneFlyerSent_ = false;          // the scene flyer-week: the flyer was accepted
-    bool booksMonthFirst_ = false;
-    bool booksGoalsFirst_ = false;         // the books window opens on the goals once (the scene goals-month)         // the books window opens on the monthly profit and loss once (the scene game-month)
+    bool booksMonthFirst_ = false;         // the books window opens on the monthly profit and loss once (the scene game-month)
+    bool booksGoalsFirst_ = false;         // the books window opens on the goals once (the scene goals-month)
 };
 
 }  // namespace

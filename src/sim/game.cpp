@@ -415,7 +415,7 @@ GuideView guide(const Game& g) {
     const std::vector<GuideStep>& steps = g.data.scenario.guidance;
     view.visible = g.world.day == 0 && !g.world.gameOver && !g.guideClosed && !steps.empty();
     for (std::size_t i = 0; i < steps.size(); ++i)
-        view.cards.push_back(GuideCard{steps[i].title, steps[i].body, steps[i].open, i < g.guideDone.size() && g.guideDone[i]});
+        view.cards.push_back(GuideCard{steps[i].title, steps[i].body, steps[i].open, steps[i].doneWhen, i < g.guideDone.size() && g.guideDone[i]});
     return view;
 }
 
@@ -447,6 +447,8 @@ CommandReceipt setFlyer(Game& g, const FlyerPlan& plan) {
         const FlyerItem& item = plan.items[i];
         const ProductDef* p = g.data.product(item.productId);
         if (!p) return refuse(CommandError::Unknown);
+        // The flyer's price would overwrite the price of a running experiment (tasks/m1-sweep B10).
+        if (const ExperimentPlan* e = runningExperiment(g); e && e->productId == item.productId) return refuse(CommandError::Locked);
         const double ratio = static_cast<double>(item.price) / static_cast<double>(p->basePrice);
         if (item.price < 1 || ratio < g.data.store.minPriceRatio || ratio > g.data.store.maxPriceRatio) return refuse(CommandError::BadValue);
         for (std::size_t k = 0; k < i; ++k)
@@ -633,6 +635,11 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         g->today.weather = weatherOfDay(data, g->seed, g->today.day);
         for (const auto& d : t.at("discards")) g->today.discards.push_back(Discard{d.at(0), d.at(1), d.at(2)});
         g->today.waste = t.at("waste");
+        // The end's mark must agree with the cash and the closed months (tasks/m1-sweep B15): the end's text is read from them.
+        if (g->world.gameOver != (g->world.cash < 0 || monthResults(*g).size() >= static_cast<std::size_t>(data.scenario.months))) {
+            error = "保存の終わりが正しくありません";
+            return nullptr;
+        }
         return g;
     } catch (const std::exception&) {
         error = "保存のファイルの中身が正しくありません";
@@ -691,6 +698,13 @@ CommandReceipt startExperiment(Game& g, ExperimentPlan plan) {
     if (g.world.phase != 0) return refuse(CommandError::NotMorning);
     const ProductDef* p = g.data.product(plan.productId);
     if (!p) return refuse(CommandError::Unknown);
+    // The flyer's price would overwrite the experiment's: a product on this week's or next week's flyer gets none (m1-sweep B10).
+    const auto onFlyer = [&p](const Flyer& flyer) {
+        for (const FlyerItem& item : flyer.items)
+            if (item.productId == p->id) return true;
+        return false;
+    };
+    if (onFlyer(g.world.flyerNow) || onFlyer(g.world.flyerNext)) return refuse(CommandError::Locked);
     plan.id = "exp" + std::to_string(g.experiments.size() + 1);
     plan.basePrice = g.world.prices.count(p->id) ? g.world.prices.at(p->id) : p->basePrice;
     plan.startDay = g.world.day;

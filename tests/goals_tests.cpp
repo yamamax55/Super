@@ -59,4 +59,10 @@ TEST_CASE("testGoalCheck") {
     const GoalCheck exact = checkGoals(goals, rows[0].month);
     CHECK(exact.customersPerDay == 800.0);
     CHECK(exact.wasteRatePct == 1.0);
+
+    // G (tasks/m1-sweep B16): a waste of exactly 0.7 percent of the revenue is reached, though as doubles it is just above
+    // 0.7; one unit more is not reached.
+    const MonthGoals sevenths{6500000, 800.0, 0.7};
+    CHECK(checkGoals(sevenths, monthOf(30, 24000, 1000, 6500000, 7)).waste);
+    CHECK_FALSE(checkGoals(sevenths, monthOf(30, 24000, 1000, 6500000, 8)).waste);
 }
