@@ -17,6 +17,7 @@ struct CompetitorDef {
     std::string policy = "steady";   // follow | weekly_sale | discount | premium | react | steady (tasks/m3-rivals)
     int minIndex = 1000;             // the lowest price index it goes to, per mille
     int openDay = 0;                 // the day it opens (0: open from the start)
+    int closeDay = -1;               // the day it closes for good (-1: never; tasks/m3-close)
 };
 
 }  // namespace sm

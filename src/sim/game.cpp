@@ -97,6 +97,10 @@ void rivalNotices(Game& g, const std::map<std::string, RivalState>& before) {
             g.notices.push_back(Notice{day, k.name + " が " + dateText(g.data.calendar, k.openDay) + " に開店します。", true});
         }
         if (k.openDay > 0 && day == k.openDay) g.notices.push_back(Notice{day, k.name + " が今日開店しました。", true});
+        if (k.closeDay > 0 && day == k.closeDay - 14) {   // tasks/m3-close
+            g.notices.push_back(Notice{day, k.name + " が " + dateText(g.data.calendar, k.closeDay) + " に閉店します。", true});
+        }
+        if (k.closeDay > 0 && day == k.closeDay) g.notices.push_back(Notice{day, k.name + " が閉店しました。", true});
         if (!rivalOpen(k, day) || weekdayOfDay(g.data.calendar, day) != 0) continue;
         const auto now = g.world.rivals.find(k.id);
         const auto was = before.find(k.id);

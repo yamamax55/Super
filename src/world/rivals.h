@@ -15,7 +15,7 @@ struct RivalState { int indexPermille = 1000; std::string saleCategory; };
 // prices) and the categories of the products on our flyer this week (id order, each once).
 struct RivalInputs { double ourPriceImage = 1.0; std::vector<std::string> ourFlyerCategories; };
 // startIndexPermille (round(priceIndex x 1000)) is in core/competitors.h: belief/ needs it too (m3-rivals review).
-// Open on the day: day >= openDay.
+// Open on the day: day >= openDay, and before closeDay when it closes (tasks/m3-close).
 bool rivalOpen(const CompetitorDef& competitor, int day);
 // The competitor's state for the week from this Monday (docs: tasks/m3-rivals/task.md, the policy table). Pure: the only
 // random values are draw/uniform(seed, "rival", competitor.id, day) and (seed, "rival2", competitor.id, day). A competitor

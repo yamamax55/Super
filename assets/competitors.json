@@ -52,7 +52,7 @@
       "id": "c04",
       "name": "星城石井",
       "strategy": "値段は高いが品質と珍しい品で選ばれる",
-      "note": "高い所得の客層を取る",
+      "note": "高い所得の客層を取る。300 日目に閉店する（M3 の閉店のシナリオ）",
       "distanceKm": 2.5,
       "districtKm": {"danchi": 3.0, "east": 2.5, "north": 3.5, "station": 0.5},
       "baseAttraction": -3.4,
@@ -64,7 +64,8 @@
       "categoryIndex": {"fruit": 1.1},
       "policy": "premium",
       "minIndex": 1150,
-      "openDay": 0
+      "openDay": 0,
+      "closeDay": 300
     },
     {
       "id": "c05",
