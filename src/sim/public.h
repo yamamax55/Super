@@ -58,8 +58,8 @@ constexpr int kMaxMarkdown = 90;
 // The flyer for the week from next Monday (tasks/m1-flyer), replacing the one planned. No items and no districts: none. Items
 // without districts or the other way round, a repeated item or district, or a price outside 1 yen and the price ratios of
 // store.json: BadValue. More items than flyerMaxItems: TooLarge. An unknown product or district: Unknown. A cost (the
-// districts' households x flyerCostPerHousehold) above the cash: NoMoney. A product under a running experiment (causal mode):
-// Locked. Morning only. Paid at the closing of its first day.
+// districts' households x flyerCostPerHousehold) above the cash: NoMoney. A product under a running experiment (causal mode)
+// or off the shelf (tasks/m1-assort): Locked. Morning only. Paid at the closing of its first day.
 struct FlyerPlan { std::vector<FlyerItem> items; std::vector<std::string> districts; };
 CommandReceipt setFlyer(Game& game, const FlyerPlan& plan);
 // The scenario (tasks/m1-goals). The month results and the end are worked out from the log and the cash, never saved.
@@ -90,7 +90,7 @@ Yen flyerCost(const GameData& data, const std::vector<std::string>& districts);
 CommandReceipt setMarkdown(Game& game, const std::string& categoryId, int percent);
 // Puts the product on its category's shelf or takes it off (tasks/m1-assort). Putting it on a shelf whose slots are all used:
 // NoRoom. The state it already has goes through and changes nothing. Taking off the running experiment's product (causal
-// mode): Locked. An unknown product: Unknown. Morning only. Its lots stay off the shelf until they expire; the orders and the
+// mode) or a product on this week's or next week's flyer: Locked. An unknown product: Unknown. Morning only. Its lots stay off the shelf until they expire; the orders and the
 // price tag of a product off the shelf are taken as for any other.
 CommandReceipt setShelved(Game& game, const std::string& productId, bool on);
 // Runs whole days (docs/detail-world-model.md section 2.2). Returns the days run. Stops at game over.

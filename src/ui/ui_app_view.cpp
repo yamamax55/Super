@@ -1780,7 +1780,7 @@ private:
                     const std::string key = whatIfProduct_ + "|" + std::to_string(now) + "|" + std::to_string(fresh) + "|"
                                             + std::to_string(obs.days.size()) + "|" + beliefsKey(current);
                     if (key != whatIfKey_) {
-                        whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh);
+                        whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh, store.offShelf);
                         whatIfKey_ = key;
                     }
                     const WhatIfModel model = whatIfModel(whatIfResult_);

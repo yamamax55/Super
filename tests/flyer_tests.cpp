@@ -52,6 +52,7 @@ TEST_CASE("testFlyerBoundaries") {
     many.districts = {district};
     for (const ProductDef& p : data.products) {
         if (static_cast<int>(many.items.size()) == data.store.flyerMaxItems) break;
+        if (!p.startShelved) continue;   // a product off the shelf goes on no flyer (tasks/m1-assort)
         many.items.push_back(FlyerItem{p.id, p.basePrice});
     }
     CHECK(setFlyer(*g, many).accepted);   // exactly the most items

@@ -56,7 +56,8 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     const GameData& data = realData();
     auto a = newGame(data, 11);
     REQUIRE(setMarkdown(*a, "vegetable", 30).accepted);   // a markdown kept over the save (tasks/m1-markdown)
-    REQUIRE(setFlyer(*a, FlyerPlan{{FlyerItem{data.products.back().id, data.products.back().basePrice}},
+    const ProductDef& onSale = data.products[data.products.size() - 2];   // the last product starts off the shelf (m1-assort)
+    REQUIRE(setFlyer(*a, FlyerPlan{{FlyerItem{onSale.id, onSale.basePrice}},
                                    {data.districts.back().id}}).accepted);   // paid on day 4 (m1-books save review P1)
     playDays(*a, 30, 11);   // past day 29, the last day of April: its rent is on record
     // A day without stocking staff in the morning leaves shelf gaps, which the save carries to the next morning
@@ -70,7 +71,7 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     REQUIRE(setStockers(*a, 1, 1).accepted);
     REQUIRE(setFlyer(*a, FlyerPlan{{FlyerItem{data.products.front().id, data.products.front().basePrice - 10}},
                                    {data.districts.front().id}}).accepted);   // next week's flyer (tasks/m1-flyer)
-    REQUIRE(setShelved(*a, "u_001", false).accepted);   // an assortment other than the start (tasks/m1-assort)
+    REQUIRE(setShelved(*a, "u_002", false).accepted);   // an assortment other than the start (tasks/m1-assort); u_001 is on the flyer
     REQUIRE(setShelved(*a, "u_008", true).accepted);
     // Units sold at the markdown are on record at the save (markdown review P1: a column of 0 only would not test them).
     bool markedDown = false;
@@ -95,7 +96,7 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     CHECK(visibleStore(*b).stockers[1] == 1);
     CHECK(visibleStore(*b).markdown.at("vegetable") == 30);
     CHECK(visibleStore(*b).flyerNext.items.size() == 1u);
-    CHECK(visibleStore(*b).offShelf.count("u_001") == 1);
+    CHECK(visibleStore(*b).offShelf.count("u_002") == 1);
     CHECK(visibleStore(*b).offShelf.count("u_008") == 0);
     playDays(*a, 10, 11);
     playDays(*b, 10, 11);

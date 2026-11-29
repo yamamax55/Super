@@ -3,6 +3,7 @@
 // coefficient sets drawn from the beliefs (beliefSeed, purposes "whatif"/"whatif2", key "<effectId>/<k>", day 0). The causes are
 // the latest observed day's, with the product's price ratio replaced. The truth is never read.
 #include <cstdint>
+#include <set>
 #include <string>
 #include "belief/beliefs.h"
 #include "observe/obs_log.h"
@@ -16,8 +17,10 @@ struct WhatIfResult {
     Band3 revenueNew, marginNew;   // 7-day revenue and gross margin at the new price (yen)
     Band3 marginDiff;              // new minus current gross margin, per coefficient set (yen)
 };
-// currentPrice and newPrice in yen; unitCost from the product's base price and cost rate.
+// currentPrice and newPrice in yen; unitCost from the product's base price and cost rate. offShelf: the products off the shelf
+// now (VisibleStore::offShelf, tasks/m1-assort review), which take no share of the category.
 WhatIfResult whatIfPrice(const GameData& data, const Beliefs& beliefs, const ObsLog& log, std::uint64_t beliefSeed,
-                         const std::string& productId, long long currentPrice, long long newPrice);
+                         const std::string& productId, long long currentPrice, long long newPrice,
+                         const std::set<std::string>& offShelf = {});
 
 }  // namespace sm

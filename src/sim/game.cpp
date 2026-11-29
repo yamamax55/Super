@@ -463,6 +463,7 @@ CommandReceipt setFlyer(Game& g, const FlyerPlan& plan) {
         if (!p) return refuse(CommandError::Unknown);
         // The flyer's price would overwrite the price of a running experiment (tasks/m1-sweep B10).
         if (const ExperimentPlan* e = runningExperiment(g); e && e->productId == item.productId) return refuse(CommandError::Locked);
+        if (!onShelf(g.world, item.productId)) return refuse(CommandError::Locked);   // it would not sell (m1-assort review)
         const double ratio = static_cast<double>(item.price) / static_cast<double>(p->basePrice);
         if (item.price < 1 || ratio < g.data.store.minPriceRatio || ratio > g.data.store.maxPriceRatio) return refuse(CommandError::BadValue);
         for (std::size_t k = 0; k < i; ++k)
@@ -505,6 +506,13 @@ CommandReceipt setShelved(Game& g, const std::string& productId, bool on) {
     } else {
         // Its sales are the experiment's data: off the shelf they would read as no demand.
         if (const ExperimentPlan* e = runningExperiment(g); e && e->productId == productId) return refuse(CommandError::Locked);
+        // A product on this week's or next week's flyer stays: the flyer is paid for it (m1-assort reviews).
+        const auto onFlyer = [&productId](const Flyer& flyer) {
+            for (const FlyerItem& item : flyer.items)
+                if (item.productId == productId) return true;
+            return false;
+        };
+        if ((g.world.flyerNow.on(g.world.day) && onFlyer(g.world.flyerNow)) || onFlyer(g.world.flyerNext)) return refuse(CommandError::Locked);
         g.world.offShelf.insert(productId);
     }
     return CommandReceipt{true, CommandError::None};

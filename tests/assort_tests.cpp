@@ -60,6 +60,12 @@ TEST_CASE("testShelvedBoundaries") {
     // A product off the shelf still takes orders and a price tag (to stock it before it goes back on).
     CHECK(placeOrder(*g, "u_001", 10).accepted);
     CHECK(setPrice(*g, "u_001", 150).accepted);
+    // G (m1-assort reviews, 2 x 3 = 6): a product off the shelf goes on no flyer, and a product on next week's flyer stays on
+    // the shelf.
+    const FlyerPlan offPlan{{FlyerItem{"u_001", 150}}, {data.districts.front().id}};
+    CHECK(setFlyer(*g, offPlan).error == CommandError::Locked);
+    REQUIRE(setFlyer(*g, FlyerPlan{{FlyerItem{"u_003", 150}}, {data.districts.front().id}}).accepted);
+    CHECK(setShelved(*g, "u_003", false).error == CommandError::Locked);
 
     // The causal mode: the running experiment's product cannot leave the shelf, and a product off the shelf gets no experiment.
     auto c = newGame(data, 21, GameMode::Causal);

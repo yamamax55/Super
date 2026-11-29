@@ -23,3 +23,4 @@
 | B17 | 2026-11-29 | 導きのデータの検査（未知の open・doneWhen）と、保存の読み手の導きの検査（長さ・型）に E の試験が無い。閉じた印を持った保存→再開の S も無い | 2×2＝4 | tasks/m1-guide/checks.md R1 | 直した（m1-sweep） |
 | B18 | 2026-11-29 | 5枚目の札（1日進める）のボタンが「見た」になり、押すと日を進めずに済みになる | 3×1＝3 | tasks/m1-guide/checks.md R2 | 直した（m1-sweep） |
 | B19 | 2026-11-29 | `tools/import_products.py` が products.json の secPerUnit・slots・startShelved を出さない（CI では使わない） | 1×3＝3 | tasks/m1-assort/progress.md | 未 |
+| B20 | 2026-11-29 | 保存の読み手が「動いている実験の商品は棚にある」を確かめない（命令では作れない状態。書き換えた保存だけ） | 1×3＝3 | tasks/m1-assort/checks.md | 未 |

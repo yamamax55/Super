@@ -28,7 +28,8 @@ Band3 bandOf(std::vector<double> values) {
 }  // namespace
 
 WhatIfResult whatIfPrice(const GameData& data, const Beliefs& beliefs, const ObsLog& log, std::uint64_t beliefSeed,
-                         const std::string& productId, long long currentPrice, long long newPrice) {
+                         const std::string& productId, long long currentPrice, long long newPrice,
+                         const std::set<std::string>& offShelf) {
     WhatIfResult out;
     const ProductDef* product = data.product(productId);
     if (product == nullptr || log.causes.empty()) return out;
@@ -50,8 +51,8 @@ WhatIfResult whatIfPrice(const GameData& data, const Beliefs& beliefs, const Obs
         for (const BeliefRow& row : beliefs.rows) {
             coefs[row.effectId] = row.mean + row.sd * normal(beliefSeed, "whatif", row.effectId + suffix, 0);
         }
-        const double now = expectedProductUnits(data, coefs, causesNow, productId) * kDays;
-        const double next = expectedProductUnits(data, coefs, causesNew, productId) * kDays;
+        const double now = expectedProductUnits(data, coefs, causesNow, productId, offShelf) * kDays;
+        const double next = expectedProductUnits(data, coefs, causesNew, productId, offShelf) * kDays;
         const double marginNow = now * (priceNow - unitCost);
         const double marginNext = next * (priceNew - unitCost);
         unitsNow.push_back(now);
