@@ -1,6 +1,9 @@
 {
   "effects": [
     {"id": "eff_cold_cat", "target": "category_rate", "source": "weather.temp", "form": "linear", "scopeCategories": ["vegetable", "fish", "chilled"], "priorMean": -0.015, "priorSd": 0.01, "observable": true, "label": "寒い日は野菜・鮮魚・日配が売れる"},
+    {"id": "eff_construction_visit", "target": "visit_rate", "source": "hidden.construction", "form": "linear", "priorMean": -0.25, "priorSd": 0.08, "observable": false, "label": "近くで工事をしていると客が減る"},
+    {"id": "eff_decoy_parking", "target": "visit_rate", "source": "hidden.decoy_parking", "form": "linear", "priorMean": -0.2, "priorSd": 0.1, "observable": false, "label": "近くの駐車場が閉まると客が減る"},
+    {"id": "eff_decoy_school", "target": "category_rate", "source": "hidden.decoy_school", "form": "linear", "scopeCategories": ["snack"], "priorMean": 0.3, "priorSd": 0.1, "observable": false, "label": "学校の行事の日は菓子が売れる"},
     {"id": "eff_fresh_util", "target": "utility", "source": "stock.freshness[p]", "form": "linear", "scopeCategories": ["vegetable", "fruit", "meat", "fish", "deli", "dairy", "chilled", "bread"], "priorMean": -1.2, "priorSd": 0.5, "observable": true, "label": "入荷から日が経った商品は選ばれにくい"},
     {"id": "eff_hot_cat", "target": "category_rate", "source": "weather.temp", "form": "linear", "scopeCategories": ["beverage", "frozen"], "priorMean": 0.03, "priorSd": 0.015, "observable": true, "label": "暑い日は飲料と冷凍食品が売れる"},
     {"id": "eff_payday_cat", "target": "category_rate", "source": "cal.payday", "form": "linear", "scopeCategories": ["meat", "fish"], "priorMean": 0.15, "priorSd": 0.08, "observable": true, "label": "給料日は精肉と鮮魚が売れる"},
@@ -10,6 +13,7 @@
     {"id": "eff_rain_visit", "target": "visit_rate", "source": "weather.rain", "form": "linear", "priorMean": -0.15, "priorSd": 0.08, "observable": true, "label": "雨の日は客が減る"},
     {"id": "eff_rep_attr", "target": "store_attraction", "source": "rep.level", "form": "linear", "priorMean": 1.5, "priorSd": 0.5, "observable": true, "label": "評判が良い店に客が集まる"},
     {"id": "eff_stockout_rep", "target": "reputation_delta", "source": "stock.out_rate", "form": "linear", "priorMean": -0.004, "priorSd": 0.002, "observable": true, "label": "欠品が多いと評判が下がる"},
+    {"id": "eff_tv_util", "target": "utility", "source": "hidden.tv[p]", "form": "linear", "scopeCategories": ["chilled"], "priorMean": 0.8, "priorSd": 0.3, "observable": false, "label": "テレビで紹介された品が売れる"},
     {"id": "eff_temp_visit", "target": "visit_rate", "source": "weather.temp", "form": "linear", "priorMean": -0.005, "priorSd": 0.004, "observable": true, "label": "暑い日は客が減る"},
     {"id": "eff_weekend_visit", "target": "visit_rate", "source": "cal.weekend", "form": "linear", "scopeBands": ["0", "1"], "priorMean": 0.2, "priorSd": 0.08, "observable": true, "label": "休日の午前と午後は客が増える"}
   ]

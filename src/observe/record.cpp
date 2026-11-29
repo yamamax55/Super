@@ -3,6 +3,7 @@
 #include "observe/record.h"
 
 #include <cmath>
+#include <iterator>
 
 namespace sm {
 
@@ -52,6 +53,10 @@ void recordDay(const GameData& data, const DayResult& result, const WorldState& 
     Causes observed = result.causes;
     const auto rep = observed.find("rep.level");
     if (rep != observed.end()) rep->second = reputationShown(rep->second);
+    // The hidden causes (hidden.*, tasks/m2) never reach the record either: only the world and sim know them.
+    for (auto it = observed.begin(); it != observed.end();) {
+        it = it->first.rfind("hidden.", 0) == 0 ? observed.erase(it) : std::next(it);
+    }
     log.causes.push_back(DayCauses{result.day, observed});
 }
 

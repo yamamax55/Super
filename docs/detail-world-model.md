@@ -113,7 +113,7 @@
 ### 3.4 隠れた係数と隠れた原因
 
 - 本当の係数：`β_true(e) = prior.mean + prior.sd × z`、`z = normalFromUniform(draw(seed, "coef", e.id, 0), draw(seed, "coef2", e.id, 0))`（ボックス＝ミュラー。`|z| ≤ 3` に切る）。読み込みのときに1回作り、保存しない。
-- 隠れた原因：`events.json` の `hidden` の行（例：`{"id":"hid_construction_east","source":"hidden.construction[east]","from":40,"to":70,"value":1}`、`{"id":"hid_tv_natto","source":"hidden.tv[u_xxx]","chance":0.01,"duration":3}`）。`chance` の行は、日ごとに `draw(seed, "hidden", id, day) < chance` で始まる（始まった日から `duration` 日続く。続いている間は新しく始まらない）。どの日の値も、その日までの `draw` から作り直せる（保存しない）。
+- 隠れた原因（M2 の実装、`tasks/m2`）：工事は全地区に効く `hidden.construction`（設計の `[east]` から変えた）。確率の出来事は、開始が重なったら後の開始の品を採る（`src/world/hidden.h`）。品のくじは鍵 `hidden2`。以下は元の設計：`events.json` の `hidden` の行（例：`{"id":"hid_construction_east","source":"hidden.construction[east]","from":40,"to":70,"value":1}`、`{"id":"hid_tv_natto","source":"hidden.tv[u_xxx]","chance":0.01,"duration":3}`）。`chance` の行は、日ごとに `draw(seed, "hidden", id, day) < chance` で始まる（始まった日から `duration` 日続く。続いている間は新しく始まらない）。どの日の値も、その日までの `draw` から作り直せる（保存しない）。
 
 ### 3.5 決定的な乱数
 
@@ -297,4 +297,5 @@ sold[p,b] = min(want[p,b], stock[p])
 ## 更新履歴
 
 - v0.1（2026-11-28）：作成。
+- v0.3（2026-11-29）：M2 の隠れた出来事の実装に合わせた（§3.4）。
 - v0.2（2026-11-28）：進行のまとめ役の層 `sim/` を足した（構成の詳細設計 §0 の UD-24）。`world/` は観測の記録・実験の集計を呼ばない。

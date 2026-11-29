@@ -1,5 +1,6 @@
 ﻿#pragma once
-// The player's beliefs (docs/detail-observation-belief.md section 3; MVP: the priors only, no updates yet).
+// The player's beliefs (docs/detail-observation-belief.md section 3): the priors, the revealed hidden effects and the adopted
+// estimates (tasks/m2).
 #include <string>
 #include <vector>
 #include "core/game_data.h"

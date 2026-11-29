@@ -1,10 +1,15 @@
 #pragma once
-// The lists the MVP screens draw (docs/detail-ui.md U1.1, U2.1 U2.3 U2.4 U2.7 U2.9): pure functions of the game data, the
-// visible store, the beliefs and the observations. Standard C++ only: no ImGui, no DirectX, nothing from world/ beyond the
-// types of world/public.h. Nothing here changes the game, and the same inputs always give the same list in the same order.
-// The window names are written "products" (products and price tags), "orders", "books" and "why" below.
+// The lists the MVP screens draw (docs/detail-ui.md U1.1, U2.1 U2.3 U2.4 U2.7 U2.9) and of the causal mode's three windows
+// (tasks/m2, U2.10 U2.11 U2.12): pure functions of the game data, the visible store, the beliefs and the observations.
+// Standard C++ only: no ImGui, no DirectX, nothing from world/ beyond the types of world/public.h. Nothing here changes the
+// game, and the same inputs always give the same list in the same order. Nothing here decides whether a command goes through:
+// the game answers that (sim/public.h), and these functions only lay out what it answered.
+// The window names are written "products" (products and price tags), "orders", "books", "why", "experiments", "whatif" and
+// "beliefs" below.
+#include <functional>
 #include <string>
 #include <vector>
+#include "belief/whatif.h"
 #include "sim/public.h"
 
 namespace sm {
@@ -81,5 +86,72 @@ struct WhyModel {
 };
 // day: the day to explain. productId: a product for its units sold (empty: the customers only).
 WhyModel whyModel(const GameData& data, const Beliefs& beliefs, const ObsLog& obs, int day, const std::string& productId);
+
+// --- The causal mode (tasks/m2). In the basic mode the game keeps no experiment and the screens never show these. ---
+
+// The label of an experiment's covariate as the screens word it, in kExperimentCovariates's order (the rain, the temperature,
+// the weekend, the payday). The id itself for one the game does not know.
+std::string covariateLabel(const std::string& covariate);
+// The product's price tag today: the store's tag for it, or its standard price when the store has none.
+Yen priceTagOf(const VisibleStore& store, const ProductDef& product);
+// A price tag times tenths / 10 (8: 0.8, 9: 0.9) rounded to whole yen, at least 1: where the drafts of the causal windows
+// start. Whole numbers only, so a tag always gives the same draft.
+Yen priceTimes(Yen price, int tenths);
+
+// One experiment of the experiments window's list (detail-ui.md U2.11).
+struct ExperimentRow {
+    std::string id;                        // the experiment's name ("exp1")
+    std::string productId, name;
+    Yen basePrice = 0, testPrice = 0;      // the price tag when it began, and the price tried
+    std::string assignmentLabel;           // lottery or alternation, in the screens' words
+    std::string causesLabel;               // the causes looked into, joined with a dot (empty: none)
+    std::string progress;                  // the experiment's own day out of its length while it runs, "over" once it is
+    bool finished = false;
+    bool adopted = false;                  // its estimate was taken into the beliefs
+};
+// In the game's order (oldest first). today: the store's day. finished: whether the experiment of that id is over (the game's
+// experimentFinished: the rule stays in sim/).
+std::vector<ExperimentRow> experimentRows(const GameData& data, const std::vector<ExperimentPlan>& plans,
+                                          const std::vector<Evidence>& adopted, int today,
+                                          const std::function<bool(const std::string&)>& finished);
+
+// The numbers of one finished experiment's result, as the screens' sentences (detail-ui.md U2.11). The numbers come from
+// belief/experiment; only the words are made here.
+struct ExperimentResultRow {
+    std::string diff;                      // the difference between the two groups, as a signed percentage
+    std::string range;                     // its 95% interval: the low and the high bound
+    std::string chance;                    // how often chance alone gives a difference this large: "once in N", or the words
+                                           // for less often than once in 10,000
+    std::string groups;                    // the days of each group: those of the tried price and of the current price
+    std::vector<std::string> warnings;     // the cautions, as belief/experiment wrote them
+};
+ExperimentResultRow experimentResultRow(const ExperimentResult& result);
+
+// One line of the what-if window's table (detail-ui.md U2.10): a 7-day outlook with its 10 / 50 / 90% band. The line is
+// named by its label (the quantity) and, under it, by its note (at which price; empty: none).
+struct WhatIfRow {
+    std::string label;
+    std::string note;
+    Band3 band;
+    bool money = false;                    // yen (false: units)
+};
+struct WhatIfModel {
+    bool available = false;                // false: no recorded day to compare with (rows is empty)
+    std::vector<WhatIfRow> rows;           // units at the current price, at the new price; revenue, gross margin and the gross
+                                           // margin's difference at the new price
+};
+WhatIfModel whatIfModel(const WhatIfResult& result);
+
+// One row of the beliefs window's table (detail-ui.md U2.12). Its name is apart from belief/'s BeliefRow, as the design asks.
+struct BeliefViewRow {
+    std::string effectId;
+    std::string label;                     // the effect's label (effects.json); its id when the data has no label
+    double mean = 0.0, sd = 0.0;           // what is believed, and how wide that is
+    std::string certainty;                 // belief/beliefs certaintyLabel: how sure the belief is, in its words
+    int evidence = 0;                      // the estimates taken in
+    bool fromHint = false;                 // the row was added by the inquiry (sim's inquire): its effect cannot be observed
+};
+// In the beliefs' order (effect id order).
+std::vector<BeliefViewRow> beliefRows(const GameData& data, const Beliefs& beliefs);
 
 }  // namespace sm

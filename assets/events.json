@@ -1,0 +1,6 @@
+{
+  "events": [
+    {"id": "hid_construction", "source": "hidden.construction", "effectId": "eff_construction_visit", "from": 40, "to": 70},
+    {"id": "hid_tv", "source": "hidden.tv[p]", "effectId": "eff_tv_util", "chance": 0.03, "duration": 3, "products": ["u_049", "u_050", "u_051", "u_052", "u_053", "u_054", "u_055", "u_056"]}
+  ]
+}

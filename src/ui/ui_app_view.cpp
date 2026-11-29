@@ -1,6 +1,8 @@
 ﻿// The game's screens (docs/detail-ui.md): the title screen, and one game behind it with a menu bar, the morning desk and four
-// windows. Drawing only: the lists come from ui/ui_models.h and every rule is a command behind sim/public.h, which answers
-// with a CommandError. world/state.h is never included here (the information wall, scripts/check_layers.py).
+// windows. The causal mode (tasks/m2), chosen at the title, adds 「聞き込み」 to the desk and three windows: the experiments,
+// 「もし〜なら」 and the beliefs. The basic mode's screens are the same as before. Drawing only: the lists come from
+// ui/ui_models.h and every rule is a command behind sim/public.h, which answers with a CommandError. world/state.h is never
+// included here (the information wall, scripts/check_layers.py).
 #include "ui/ui_app.h"
 
 #include <algorithm>
@@ -11,6 +13,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -28,20 +31,26 @@ namespace sm {
 namespace {
 
 constexpr int kSceneDays = 30;
+constexpr int kResultSceneDays = 16;      // the mornings the scene experiment-result runs (a 14-day experiment is over by then)
+constexpr int kExperimentRowsShown = 6;   // the rows of the experiments list before it scrolls
 constexpr int kNoticesShown = 10;
 constexpr float kMinTableHeight = 120.0f;   // a table is at least this high (the window scrolls when it has less room)
 constexpr float kPendingHeight = 110.0f;    // the list of the orders not arrived yet
 constexpr float kTitleKept = 80.0f;         // at least this much of a window's title bar stays on the display
 
-enum class Window { Desk, Products, Orders, Books, Why, Count };
+enum class Window { Desk, Products, Orders, Books, Why, Experiments, WhatIf, Beliefs, Count };
 constexpr int kWindowCount = static_cast<int>(Window::Count);
+constexpr int kCausalWindowCount = 3;      // the windows only the causal mode has (tasks/m2): the last three of the list
 
-const char* const kTitles[kWindowCount] = {"朝の机###desk", "商品と値札###products", "発注###orders", "帳簿###books", "なぜ？###why"};
-const char* const kMenuLabels[kWindowCount] = {"朝の机", "商品と値札", "発注", "帳簿", "なぜ？"};
+const char* const kTitles[kWindowCount] = {"朝の机###desk", "商品と値札###products", "発注###orders", "帳簿###books", "なぜ？###why",
+                                           "実験###experiments", "もし〜なら###whatif", "仮説の図###beliefs"};
+const char* const kMenuLabels[kWindowCount] = {"朝の机", "商品と値札", "発注", "帳簿", "なぜ？", "実験", "もし〜なら", "仮説の図"};
 
 // A window's default place: left, top, width and height as shares of the display (1920x1080 is the base, detail-ui.md U1.3).
 // The three columns do not overlap: the products and the orders on the left, the books and 「なぜ？」 in the middle, the desk
 // on the right. All of them are below the menu bar. The numbers are for the eye to adjust.
+// The causal mode's windows take the places of windows that are closed by default, except the experiments, which cover the
+// products while it is open. None of them covers the desk.
 struct RectF { float x, y, w, h; };
 constexpr RectF kRects[kWindowCount] = {
     {0.7448f, 0.0444f, 0.2500f, 0.9481f},   // the desk
@@ -49,7 +58,13 @@ constexpr RectF kRects[kWindowCount] = {
     {0.0042f, 0.4630f, 0.4802f, 0.5296f},   // the orders
     {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the books
     {0.4917f, 0.4630f, 0.2490f, 0.5296f},   // why
+    {0.0042f, 0.0444f, 0.4802f, 0.6200f},   // the experiments (the products' place, and taller)
+    {0.4917f, 0.4630f, 0.2490f, 0.5296f},   // the what-if (why's place)
+    {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the beliefs (the books' place)
 };
+
+// The checked causes of a new experiment at first (kExperimentCovariates's order): the rain and the weekend.
+constexpr std::array<bool, std::size(kExperimentCovariates)> kDefaultCauses = {true, false, true, false};
 
 size_t indexOf(Window window) { return static_cast<size_t>(window); }
 
@@ -84,7 +99,23 @@ std::string percentText(double percent, int sign) {
     else std::snprintf(buffer, sizeof(buffer), "%+.1f%%", percent);
     return std::string(buffer);
 }
+// A quantity with one decimal: "812.4".
+std::string decimalText(double value) {
+    char buffer[48];
+    std::snprintf(buffer, sizeof(buffer), "%.1f", value);
+    return std::string(buffer);
+}
 std::string dayLabel(int day) { return std::to_string(day + 1) + "日目"; }
+// What 「もし〜なら」 was computed from, as one text: the beliefs' rows (the outlook is made again when they change).
+std::string beliefsKey(const Beliefs& beliefs) {
+    std::string out;
+    for (const BeliefRow& row : beliefs.rows) {
+        char buffer[192];
+        std::snprintf(buffer, sizeof(buffer), "%s|%.17g|%.17g|%d;", row.effectId.c_str(), row.mean, row.sd, row.evidence);
+        out += buffer;
+    }
+    return out;
+}
 // "a ・ b ・ c" of the parts that are there; a full-width space when none is (the line keeps its height).
 std::string joined(const std::string& a, const std::string& b, const std::string& c) {
     std::string out;
@@ -162,7 +193,8 @@ public:
         }
         if (scene == "desk-day1") {
             startGame(newSceneGame(data_));
-            open_.fill(true);
+            open_.fill(false);
+            for (int w = 0; w < kWindowCount - kCausalWindowCount; ++w) open_[static_cast<size_t>(w)] = true;   // the basic mode's five
             if (game_) return true;
             error = "scene desk-day1: the game could not be made";
         } else if (scene == "game-month") {
@@ -178,6 +210,23 @@ public:
                 return true;
             }
             error = "scene game-month: the game could not be made";
+        } else if (scene == "causal-day1") {
+            // The first morning of the causal mode: the desk and its three windows, after one 「聞き込み」.
+            startGame(newSceneGame(data_, GameMode::Causal));
+            if (game_) {
+                openCausalScene();
+                sceneInquired_ = inquire(*game_).accepted;
+                return true;
+            }
+            error = "scene causal-day1: the game could not be made";
+        } else if (scene == "experiment-result") {
+            startGame(newSceneGame(data_, GameMode::Causal));
+            if (game_) {
+                prepareExperimentResult();
+                openCausalScene();
+                return true;
+            }
+            error = "scene experiment-result: the game could not be made";
         } else {
             error = "scene not built yet: " + scene;
         }
@@ -189,14 +238,30 @@ public:
         std::vector<std::string> problems;
         const bool desk = scene == "desk-day1";
         const bool month = scene == "game-month";
-        if (!desk && !month) return problems;
+        const bool causalDay = scene == "causal-day1";
+        const bool result = scene == "experiment-result";
+        if (!desk && !month && !causalDay && !result) return problems;
         if (!game_) {
             problems.push_back(scene + ": there is no game");
             return problems;
         }
         for (size_t w = 0; w < static_cast<size_t>(kWindowCount); ++w)
             if (open_[w] && !drawn_[w]) problems.push_back(scene + ": the window was not drawn: " + kTitles[w]);
-        if (desk && visibleStore(*game_).day != 0) problems.push_back("desk-day1: the day is not the first one");
+        if ((desk || causalDay) && visibleStore(*game_).day != 0) problems.push_back(scene + ": the day is not the first one");
+        if ((causalDay || result) && gameMode(*game_) != GameMode::Causal)
+            problems.push_back(scene + ": the game is not in the causal mode");
+        if (causalDay && !sceneInquired_) problems.push_back("causal-day1: the inquiry was refused");
+        if (result) {
+            const std::vector<ExperimentPlan>& plans = experiments(*game_);
+            if (plans.empty()) {
+                problems.push_back("experiment-result: there is no experiment");
+            } else {
+                // The experiment the scene began is the oldest one.
+                const ExperimentPlan& plan = plans.front();
+                if (!experimentFinished(*game_, plan.id)) problems.push_back("experiment-result: the experiment is not finished");
+                if (!experimentResult(*game_, plan.id).ok) problems.push_back("experiment-result: the experiment has no result");
+            }
+        }
         if (month) {
             const ObsLog& obs = observations(*game_);
             const int days = static_cast<int>(obs.days.size());
@@ -234,6 +299,20 @@ private:
         productsMessage_.clear();
         ordersMessage_.clear();
         deskMessage_.clear();
+        // The causal mode's windows (their forms are never shown in the basic mode).
+        experimentsCategory_.clear();
+        experimentsProduct_.clear();
+        experimentPrice_ = Draft{};
+        experimentDays_ = 14;
+        experimentLottery_ = true;
+        experimentCauses_ = kDefaultCauses;
+        selectedExperiment_.clear();
+        experimentsMessage_.clear();
+        whatIfProduct_.clear();
+        whatIfPrice_ = Draft{};
+        whatIfKey_.clear();
+        whatIfResult_ = WhatIfResult{};
+        sceneInquired_ = false;
     }
     void startGame(GamePtr game) {
         game_ = std::move(game);
@@ -300,6 +379,122 @@ private:
         showOnDesk("おまかせで発注しました。", false);
     }
 
+    // --- The causal mode (tasks/m2). The basic mode never calls these. ---
+
+    void openCausalScene() {
+        open_.fill(false);
+        open_[indexOf(Window::Desk)] = true;
+        open_[indexOf(Window::Experiments)] = true;
+        open_[indexOf(Window::WhatIf)] = true;
+        open_[indexOf(Window::Beliefs)] = true;
+    }
+
+    // The product of a category that seems to sell the most: the most units per buyer, then the highest base appeal, then the
+    // first in product id order (products.json). For the first morning, when no day is recorded yet. Empty: no such product.
+    std::string promisingProduct(const std::string& categoryId) const {
+        const ProductDef* best = nullptr;
+        for (const ProductDef& product : data_.products) {
+            if (product.category != categoryId) continue;
+            const bool better = !best || product.unitsPerBuyer > best->unitsPerBuyer
+                                || (product.unitsPerBuyer == best->unitsPerBuyer && product.baseUtility > best->baseUtility);
+            if (better) best = &product;
+        }
+        return best ? best->id : std::string();
+    }
+
+    // The scene experiment-result (docs/detail-ui.md U6.3): on the first morning an experiment on the chilled product that
+    // seems to sell the most (0.8 of its price tag, 14 days, by lottery, with the rain and the weekend), then 16 mornings like
+    // a player's (the automatic orders, 「聞き込み」, one day), and the estimate taken into the beliefs.
+    void prepareExperimentResult() {
+        const std::string product = promisingProduct("chilled");
+        const ProductDef* def = data_.product(product);
+        if (!def) return;
+        const Yen price = priceTagOf(visibleStore(*game_), *def);
+        ExperimentPlan plan;
+        plan.productId = product;
+        plan.testPrice = priceTimes(price, 8);
+        plan.days = 14;
+        plan.assignment = Assignment::Lottery;
+        plan.covariates = {kExperimentCovariates[0], kExperimentCovariates[2]};   // the rain and the weekend (kDefaultCauses)
+        startExperiment(*game_, plan);
+        for (int i = 0; i < kResultSceneDays; ++i) {
+            autoMorning(*game_, false, beliefSeed(*game_));
+            inquire(*game_);
+            advance(*game_, AdvanceMode::OneDay);
+        }
+        const std::vector<ExperimentPlan>& plans = experiments(*game_);
+        if (!plans.empty()) {
+            selectedExperiment_ = plans.front().id;   // the experiment the scene began is the oldest one
+            adoptEstimate(*game_, plans.front().id);
+        }
+        // The form of a new experiment and 「もし〜なら」 (at 0.9 of the price tag) show the same product.
+        experimentsCategory_ = def->category;
+        experimentsProduct_ = product;
+        whatIfProduct_ = product;
+        const Yen now = priceTagOf(visibleStore(*game_), *def);
+        whatIfPrice_.base = static_cast<int>(now);
+        whatIfPrice_.value = static_cast<int>(priceTimes(now, 9));
+    }
+
+    // 「聞き込み」: the answer is a notice on the desk; a refusal is the desk's last line.
+    void inquireNow() {
+        const CommandReceipt receipt = inquire(*game_);
+        showOnDesk(receipt.accepted ? std::string("聞き込みました。") : refusal(receipt.error), !receipt.accepted);
+    }
+
+    // Sends the form of a new experiment. The game sets its id, its first day and the price it starts from.
+    void sendExperiment() {
+        ExperimentPlan plan;
+        plan.productId = experimentsProduct_;
+        plan.testPrice = experimentPrice_.value;
+        plan.days = experimentDays_;
+        plan.assignment = experimentLottery_ ? Assignment::Lottery : Assignment::Alternate;
+        for (size_t i = 0; i < experimentCauses_.size(); ++i) {
+            if (experimentCauses_[i]) plan.covariates.push_back(kExperimentCovariates[i]);
+        }
+        const CommandReceipt receipt = startExperiment(*game_, plan);
+        experimentsError_ = !receipt.accepted;
+        if (receipt.accepted) {
+            selectedExperiment_.clear();   // the list then follows the newest experiment, this one
+            experimentsMessage_ = "実験を始めました。";
+        } else {
+            experimentsMessage_ = refusal(receipt.error);
+        }
+    }
+
+    // 「仮説の図に取り込む」: once per finished experiment (the game refuses every other case).
+    void takeEstimate(const std::string& id) {
+        const CommandReceipt receipt = adoptEstimate(*game_, id);
+        experimentsError_ = !receipt.accepted;
+        experimentsMessage_ = receipt.accepted ? std::string("仮説の図に取り込みました。") : refusal(receipt.error);
+    }
+
+    // The combo that chooses a product: 「商品を選んでください」 until one is. categoryId: only the products of that category
+    // (empty: every product). picked is the chosen product's id. True when it was just changed.
+    bool productCombo(const char* id, std::string& picked, const std::string& categoryId) {
+        const float em = ImGui::GetFontSize();
+        const ProductDef* chosen = picked.empty() ? nullptr : data_.product(picked);
+        const char* preview = "商品を選んでください";
+        std::string label;
+        if (chosen) {
+            label = chosen->name.empty() ? chosen->id : chosen->name;
+            preview = label.c_str();
+        }
+        ImGui::SetNextItemWidth((std::min)(ImGui::GetContentRegionAvail().x, em * 20.0f));
+        if (!ImGui::BeginCombo(id, preview)) return false;
+        bool changed = false;
+        for (const ProductDef& product : data_.products) {
+            if (!categoryId.empty() && product.category != categoryId) continue;
+            const std::string text = std::string(product.name.empty() ? product.id : product.name) + "##" + product.id;
+            if (ImGui::Selectable(text.c_str(), chosen == &product) && product.id != picked) {
+                picked = product.id;
+                changed = true;
+            }
+        }
+        ImGui::EndCombo();
+        return changed;
+    }
+
     // The reason of a refused command, never empty.
     std::string refusal(CommandError error) const {
         const std::string text = commandErrorText(error);
@@ -348,7 +543,8 @@ private:
         return uiBegin(kTitles[w], &open_[w]);
     }
 
-    // The title screen: begin (a new game with the clock as its seed), go on (the automatic save), or quit.
+    // The title screen: begin in the basic mode or in the causal mode (a new game with the clock as its seed), go on (the
+    // automatic save), or quit.
     void drawTitle() {
         const ImVec2 size = ImGui::GetIO().DisplaySize;
         ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -369,12 +565,16 @@ private:
         const float w = 280.0f;
         const float buttonHeight = 44.0f;
         float row = size.y * 0.56f;
-        ImGui::SetCursorPos(ImVec2((size.x - w) * 0.5f, row));
-        if (ImGui::Button("はじめる", ImVec2(w, buttonHeight))) {
-            startGame(newGameFromClock(data_));
-            if (!game_) titleMessage_ = "ゲームを始められませんでした。";
-        }
-        row += buttonHeight + 10.0f;
+        const auto begin = [&](const char* label, GameMode mode) {
+            ImGui::SetCursorPos(ImVec2((size.x - w) * 0.5f, row));
+            row += buttonHeight + 10.0f;
+            if (ImGui::Button(label, ImVec2(w, buttonHeight))) {
+                startGame(newGameFromClock(data_, mode));
+                if (!game_) titleMessage_ = "ゲームを始められませんでした。";
+            }
+        };
+        begin("はじめる（基本モード）", GameMode::Basic);
+        begin("はじめる（因果モード）", GameMode::Causal);
         ImGui::SetCursorPos(ImVec2((size.x - w) * 0.5f, row));
         ImGui::BeginDisabled(!hasAutoSave_);
         if (ImGui::Button("つづきから", ImVec2(w, buttonHeight))) loadAutoSave();
@@ -427,7 +627,11 @@ private:
     bool drawMenuBar() {
         if (!ImGui::BeginMainMenuBar()) return true;
         if (ImGui::BeginMenu("窓")) {
-            for (size_t w = 0; w < static_cast<size_t>(kWindowCount); ++w) ImGui::MenuItem(kMenuLabels[w], nullptr, &open_[w]);
+            // The causal mode's windows (the last ones of the list) are offered there only.
+            const size_t count = gameMode(*game_) == GameMode::Causal
+                                    ? static_cast<size_t>(kWindowCount)
+                                    : static_cast<size_t>(kWindowCount - kCausalWindowCount);
+            for (size_t w = 0; w < count; ++w) ImGui::MenuItem(kMenuLabels[w], nullptr, &open_[w]);
             ImGui::EndMenu();
         }
         if (ImGui::MenuItem("保存")) {
@@ -449,13 +653,23 @@ private:
         if (open_[indexOf(Window::Orders)]) drawOrders(store, obs);
         if (open_[indexOf(Window::Books)]) drawBooks(obs);
         if (open_[indexOf(Window::Why)]) drawWhy(obs);
+        // The causal mode's windows. The menu does not offer them and no scene opens them in the basic mode; the mode is
+        // asked all the same, so they are never drawn there.
+        if (gameMode(*game_) == GameMode::Causal) {
+            if (open_[indexOf(Window::Experiments)]) drawExperiments(store);
+            if (open_[indexOf(Window::WhatIf)]) drawWhatIf(store, obs);
+            if (open_[indexOf(Window::Beliefs)]) drawBeliefs();
+        }
         if (open_[indexOf(Window::Desk)]) drawDesk(store);
     }
 
     // 朝の机 (detail-ui.md U2.1): the day, the money, the reputation, the day's buttons, and the notices (the newest first).
+    // The causal mode (tasks/m2) shows its name under the date and adds 「聞き込み」.
     void drawDesk(const VisibleStore& store) {
         if (beginWindow(Window::Desk)) {
+            const bool causal = gameMode(*game_) == GameMode::Causal;
             ImGui::TextUnformatted(store.dateText.c_str());
+            if (causal) ImGui::TextUnformatted("因果モード");
             const bool broke = store.cash <= 0;
             if (broke) ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Red));
             ImGui::Text("資金 %s 円", yenText(store.cash).c_str());
@@ -481,6 +695,8 @@ private:
                 ImGui::SameLine();
                 if (ImGui::Button("次の知らせまで")) advanceGame(AdvanceMode::ToNextNotice);
                 if (ImGui::Button("おまかせ発注", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) autoOrder();
+                // Once a morning (the game refuses the second time).
+                if (causal && ImGui::Button("聞き込み", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) inquireNow();
             }
             show(deskMessage_, deskError_);
 
@@ -839,6 +1055,264 @@ private:
         ImGui::End();
     }
 
+    // 実験 (detail-ui.md U2.11; the causal mode): the form of a new experiment, the list of the experiments, and the result
+    // of the one chosen in the list. Every rule is the game's (startExperiment, adoptEstimate): the window sends and shows
+    // the answer.
+    void drawExperiments(const VisibleStore& store) {
+        const bool visible = beginWindow(Window::Experiments);
+        if (visible) {
+            const float em = ImGui::GetFontSize();
+            ImGui::TextUnformatted("新しい実験");
+            // The category, then one of its products.
+            const CategoryDef* category = experimentsCategory_.empty() ? nullptr : data_.category(experimentsCategory_);
+            const char* categoryPreview = "すべてのカテゴリ";
+            std::string categoryLabel;
+            if (category) {
+                categoryLabel = category->label.empty() ? category->id : category->label;
+                categoryPreview = categoryLabel.c_str();
+            }
+            ImGui::SetNextItemWidth((std::min)(ImGui::GetContentRegionAvail().x, em * 20.0f));
+            if (ImGui::BeginCombo("##experimentCategory", categoryPreview)) {
+                if (ImGui::Selectable("すべてのカテゴリ", category == nullptr)) experimentsCategory_.clear();
+                for (const CategoryDef& entry : data_.categories) {
+                    const std::string text = std::string(entry.label.empty() ? entry.id : entry.label) + "##" + entry.id;
+                    if (ImGui::Selectable(text.c_str(), category == &entry)) experimentsCategory_ = entry.id;
+                }
+                ImGui::EndCombo();
+            }
+            // The product stays chosen only while it is of the chosen category.
+            const ProductDef* chosen = experimentsProduct_.empty() ? nullptr : data_.product(experimentsProduct_);
+            if (chosen && category && chosen->category != category->id) {
+                experimentsProduct_.clear();
+                experimentPrice_ = Draft{};
+            }
+            if (productCombo("##experimentProduct", experimentsProduct_, experimentsCategory_)) experimentPrice_ = Draft{};
+            const ProductDef* picked = experimentsProduct_.empty() ? nullptr : data_.product(experimentsProduct_);
+            if (picked) {
+                // The tried price starts at 0.8 of the price tag. It follows the tag when the tag moves and nobody is typing,
+                // so a stale draft is never sent (the products window's drafts work the same way).
+                const Yen now = priceTagOf(store, *picked);
+                ImGui::SetNextItemWidth(em * 7.0f);
+                ImGui::InputInt("試す値段（円）", &experimentPrice_.value, 0, 0);
+                if (!ImGui::IsItemActive() && static_cast<Yen>(experimentPrice_.base) != now) {
+                    experimentPrice_.base = static_cast<int>(now);
+                    experimentPrice_.value = static_cast<int>(priceTimes(now, 8));
+                }
+            }
+            ImGui::SetNextItemWidth(em * 14.0f);
+            ImGui::SliderInt("日数", &experimentDays_, 7, 56);
+            ImGui::TextUnformatted("割り当て");
+            ImGui::SameLine();
+            if (ImGui::RadioButton("くじ", experimentLottery_)) experimentLottery_ = true;
+            ImGui::SameLine();
+            if (ImGui::RadioButton("交互", !experimentLottery_)) experimentLottery_ = false;
+            ImGui::TextUnformatted("調べる原因");
+            ImGui::SameLine();
+            for (size_t i = 0; i < experimentCauses_.size(); ++i) {
+                if (i > 0) ImGui::SameLine();
+                ImGui::Checkbox(covariateLabel(kExperimentCovariates[i]).c_str(), &experimentCauses_[i]);
+            }
+            // There is nothing to send before a product is chosen.
+            ImGui::BeginDisabled(experimentsProduct_.empty());
+            if (ImGui::Button("始める", ImVec2(em * 8.0f, 0.0f))) sendExperiment();
+            ImGui::EndDisabled();
+            if (experimentsProduct_.empty()) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("商品を選んでください");
+            }
+
+            // The list. A row is chosen with its first cell; the result of the chosen one is under the list.
+            ImGui::Separator();
+            ImGui::TextUnformatted("実験の一覧");
+            const std::vector<ExperimentPlan>& plans = experiments(*game_);
+            const std::vector<ExperimentRow> rows =
+                experimentRows(data_, plans, adoptedEvidence(*game_), store.day,
+                               [this](const std::string& id) { return experimentFinished(*game_, id); });
+            // Nothing chosen (or the chosen one is gone): the newest experiment.
+            const ExperimentRow* selected = nullptr;
+            for (const ExperimentRow& row : rows) {
+                if (row.id == selectedExperiment_) selected = &row;
+            }
+            if (!selected && !rows.empty()) selected = &rows.back();
+            if (rows.empty()) {
+                ImGui::TextDisabled("実験はまだありません");
+            } else {
+                const float rowHeight = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.0f;
+                const int shown = (std::min)(static_cast<int>(rows.size()), kExperimentRowsShown);
+                const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY;
+                if (ImGui::BeginTable("experiments", 6, flags, ImVec2(0.0f, rowHeight * static_cast<float>(shown + 1) + 4.0f))) {
+                    ImGui::TableSetupScrollFreeze(0, 1);
+                    ImGui::TableSetupColumn("実験", ImGuiTableColumnFlags_WidthFixed, em * 3.6f);
+                    ImGui::TableSetupColumn("商品", ImGuiTableColumnFlags_WidthStretch);
+                    ImGui::TableSetupColumn("試す値段／今の値段", ImGuiTableColumnFlags_WidthFixed, em * 10.0f);
+                    ImGui::TableSetupColumn("割り当て", ImGuiTableColumnFlags_WidthFixed, em * 4.6f);
+                    ImGui::TableSetupColumn("調べた原因", ImGuiTableColumnFlags_WidthFixed, em * 10.6f);
+                    ImGui::TableSetupColumn("進み", ImGuiTableColumnFlags_WidthFixed, em * 6.8f);
+                    ImGui::TableHeadersRow();
+                    for (const ExperimentRow& row : rows) {
+                        ImGui::TableNextRow();
+                        ImGui::TableNextColumn();
+                        const std::string pick = row.id + "##pick." + row.id;
+                        if (ImGui::Selectable(pick.c_str(), row.id == selected->id, ImGuiSelectableFlags_SpanAllColumns))
+                            selectedExperiment_ = row.id;
+                        ImGui::TableNextColumn();
+                        ImGui::TextUnformatted(row.name.c_str());
+                        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", row.name.c_str());
+                        ImGui::TableNextColumn();
+                        ImGui::Text("%s／%s", yenText(row.testPrice).c_str(), yenText(row.basePrice).c_str());
+                        ImGui::TableNextColumn();
+                        ImGui::TextUnformatted(row.assignmentLabel.c_str());
+                        ImGui::TableNextColumn();
+                        if (row.causesLabel.empty()) ImGui::TextDisabled("－");
+                        else ImGui::TextUnformatted(row.causesLabel.c_str());
+                        ImGui::TableNextColumn();
+                        if (row.finished) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(uiTone(UiTone::Amber)), "終わり");
+                        else ImGui::TextUnformatted(row.progress.c_str());
+                    }
+                    ImGui::EndTable();
+                }
+            }
+            if (selected) {
+                ImGui::Separator();
+                ImGui::Text("結果  %s  %s", selected->id.c_str(), selected->name.c_str());
+                if (!selected->finished) {
+                    // While it runs there is no result (detail-ui.md U2.11 c).
+                    ImGui::TextDisabled("結果は終わってから出ます。");
+                } else {
+                    const ExperimentResult result = experimentResult(*game_, selected->id);
+                    if (!result.ok) {
+                        ImGui::TextDisabled("結果を出せませんでした。");
+                    } else {
+                        const ExperimentResultRow text = experimentResultRow(result);
+                        ImGui::Text("売れた数の差 %s", text.diff.c_str());
+                        ImGui::Text("95%% の幅 %s", text.range.c_str());
+                        ImGui::TextUnformatted(text.chance.c_str());
+                        ImGui::TextUnformatted(text.groups.c_str());
+                        for (const std::string& warning : text.warnings) {
+                            ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Amber));
+                            ImGui::TextWrapped("%s", warning.c_str());
+                            ImGui::PopStyleColor();
+                        }
+                        // The game takes an estimate once per experiment: after that the button stays off.
+                        ImGui::BeginDisabled(selected->adopted);
+                        if (ImGui::Button("仮説の図に取り込む", ImVec2(em * 12.0f, 0.0f))) takeEstimate(selected->id);
+                        ImGui::EndDisabled();
+                    }
+                }
+            }
+            show(experimentsMessage_, experimentsError_);
+        }
+        ImGui::End();
+    }
+
+    // もし〜なら (detail-ui.md U2.10; the causal mode): a product and a new price, and the 7-day outlook at the current and
+    // at the new price, made from the beliefs only (belief/whatif). Nothing is decided here. The outlook is made again when
+    // what it is computed from changes (the product, the two prices, the log, the beliefs).
+    void drawWhatIf(const VisibleStore& store, const ObsLog& obs) {
+        const bool visible = beginWindow(Window::WhatIf);
+        if (visible) {
+            const float em = ImGui::GetFontSize();
+            if (productCombo("##whatIfProduct", whatIfProduct_, std::string())) whatIfPrice_ = Draft{};
+            const ProductDef* picked = whatIfProduct_.empty() ? nullptr : data_.product(whatIfProduct_);
+            if (!picked) {
+                ImGui::TextDisabled("商品を選ぶと、値段を変えたときの7日間の見込みを出します。");
+            } else {
+                // The new price starts at the price tag and follows it when the tag moves and nobody is typing.
+                const Yen now = priceTagOf(store, *picked);
+                ImGui::SetNextItemWidth(em * 7.0f);
+                ImGui::InputInt("新しい値段（円）", &whatIfPrice_.value, 0, 0);
+                if (!ImGui::IsItemActive() && static_cast<Yen>(whatIfPrice_.base) != now) {
+                    whatIfPrice_.base = static_cast<int>(now);
+                    whatIfPrice_.value = static_cast<int>(now);
+                }
+                const Yen fresh = static_cast<Yen>(whatIfPrice_.value);
+                if (fresh < 1) {
+                    ImGui::TextDisabled("値段は1円以上で比べられます。");
+                } else {
+                    const Beliefs& current = beliefs(*game_);
+                    const std::string key = whatIfProduct_ + "|" + std::to_string(now) + "|" + std::to_string(fresh) + "|"
+                                            + std::to_string(obs.days.size()) + "|" + beliefsKey(current);
+                    if (key != whatIfKey_) {
+                        whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh);
+                        whatIfKey_ = key;
+                    }
+                    const WhatIfModel model = whatIfModel(whatIfResult_);
+                    if (!model.available) {
+                        ImGui::TextDisabled("比べる日の記録がありません");
+                    } else {
+                        ImGui::TextDisabled("7日間の見込み（10%%・50%%・90%%）");
+                        if (ImGui::BeginTable("whatif", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
+                            ImGui::TableSetupColumn("見込み", ImGuiTableColumnFlags_WidthStretch);
+                            ImGui::TableSetupColumn("10%", ImGuiTableColumnFlags_WidthFixed, em * 5.2f);
+                            ImGui::TableSetupColumn("50%", ImGuiTableColumnFlags_WidthFixed, em * 5.2f);
+                            ImGui::TableSetupColumn("90%", ImGuiTableColumnFlags_WidthFixed, em * 5.2f);
+                            ImGui::TableHeadersRow();
+                            for (const WhatIfRow& row : model.rows) {
+                                ImGui::TableNextRow();
+                                // The quantity, and under it (muted) the price it is at.
+                                ImGui::TableNextColumn();
+                                ImGui::TextUnformatted(row.label.c_str());
+                                if (!row.note.empty()) ImGui::TextDisabled("%s", row.note.c_str());
+                                const double values[3] = {row.band.p10, row.band.p50, row.band.p90};
+                                for (int i = 0; i < 3; ++i) {
+                                    // Yen are whole numbers; units keep one decimal.
+                                    const std::string cell = row.money ? yenText(static_cast<Yen>(std::llround(values[i])))
+                                                                       : decimalText(values[i]);
+                                    ImGui::TableNextColumn();
+                                    ImGui::TextUnformatted(cell.c_str());
+                                }
+                            }
+                            ImGui::EndTable();
+                        }
+                    }
+                }
+            }
+        }
+        ImGui::End();
+    }
+
+    // 仮説の図 (detail-ui.md U2.12; the causal mode): one row per effect the player holds a belief about. A table, not a
+    // plot. The numbers are the beliefs' (belief/beliefs); the rows 「聞き込み」 added are marked.
+    void drawBeliefs() {
+        const bool visible = beginWindow(Window::Beliefs);
+        if (visible) {
+            const float em = ImGui::GetFontSize();
+            const std::vector<BeliefViewRow> rows = beliefRows(data_, beliefs(*game_));
+            if (rows.empty()) {
+                ImGui::TextDisabled("仮説の図はまだありません");
+            } else {
+                const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY;
+                if (ImGui::BeginTable("beliefRows", 5, flags)) {
+                    ImGui::TableSetupScrollFreeze(0, 1);
+                    ImGui::TableSetupColumn("効果", ImGuiTableColumnFlags_WidthStretch);
+                    ImGui::TableSetupColumn("平均", ImGuiTableColumnFlags_WidthFixed, em * 4.0f);
+                    ImGui::TableSetupColumn("幅", ImGuiTableColumnFlags_WidthFixed, em * 4.0f);
+                    ImGui::TableSetupColumn("確からしさ", ImGuiTableColumnFlags_WidthFixed, em * 5.6f);
+                    ImGui::TableSetupColumn("推定", ImGuiTableColumnFlags_WidthFixed, em * 2.6f);
+                    ImGui::TableHeadersRow();
+                    for (const BeliefViewRow& row : rows) {
+                        ImGui::TableNextRow();
+                        ImGui::TableNextColumn();
+                        ImGui::TextWrapped("%s", row.label.c_str());
+                        if (row.fromHint) {
+                            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(uiTone(UiTone::Amber)), "聞き込みで加わった");
+                        }
+                        ImGui::TableNextColumn();
+                        ImGui::Text("%.3f", row.mean);
+                        ImGui::TableNextColumn();
+                        ImGui::Text("%.3f", row.sd);
+                        ImGui::TableNextColumn();
+                        ImGui::TextUnformatted(row.certainty.c_str());
+                        ImGui::TableNextColumn();
+                        ImGui::Text("%d", row.evidence);
+                    }
+                    ImGui::EndTable();
+                }
+            }
+        }
+        ImGui::End();
+    }
+
     UiAppConfig config_;
     GameData data_;
     GamePtr game_;
@@ -854,11 +1328,27 @@ private:
     std::map<std::string, Draft> orderDrafts_;
     std::string productsMessage_, ordersMessage_, deskMessage_;   // the windows' last lines
     bool productsError_ = false, ordersError_ = false, deskError_ = false;
+    // The causal mode (tasks/m2): the form of a new experiment, the chosen experiment, and 「もし〜なら」.
+    std::string experimentsCategory_;      // empty: every category
+    std::string experimentsProduct_;       // empty: no product chosen (「始める」 is off)
+    Draft experimentPrice_;                // base: the price tag the draft was made from
+    int experimentDays_ = 14;
+    bool experimentLottery_ = true;        // true: くじ, false: 交互
+    // kExperimentCovariates's order.
+    std::array<bool, std::size(kExperimentCovariates)> experimentCauses_ = kDefaultCauses;
+    std::string selectedExperiment_;       // empty: the newest experiment
+    std::string experimentsMessage_;
+    bool experimentsError_ = false;
+    std::string whatIfProduct_;            // empty: no product chosen
+    Draft whatIfPrice_;                    // the new price; base: the price tag the draft was made from
+    std::string whatIfKey_;                // what whatIfResult_ was computed from (empty: nothing yet)
+    WhatIfResult whatIfResult_;
+    bool sceneInquired_ = false;           // the scene causal-day1: 「聞き込み」 was accepted
 };
 
 }  // namespace
 
-std::vector<std::string> uiSceneNames() { return {"title", "desk-day1", "game-month"}; }
+std::vector<std::string> uiSceneNames() { return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result"}; }
 
 std::unique_ptr<UiApp> makeUiApp(const UiAppConfig& config, std::string& error) {
     DataResult result = loadGameData(config.assetsDir.u8string());

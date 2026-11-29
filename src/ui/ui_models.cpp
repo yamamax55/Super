@@ -1,9 +1,10 @@
-﻿// The lists the MVP screens draw (ui/ui_models.h). Standard C++ only: no ImGui, no DirectX, and nothing from world/ except the
-// types of world/public.h. Nothing here changes the game.
+﻿// The lists the MVP screens and the causal mode's windows draw (ui/ui_models.h). Standard C++ only: no ImGui, no DirectX, and
+// nothing from world/ except the types of world/public.h. Nothing here changes the game.
 #include "ui/ui_models.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <map>
 
 #include "belief/why.h"
@@ -80,6 +81,25 @@ WhyTable toTable(const WhyResult& result) {
     for (const WhyPart& part : result.parts) add(part.effectId, part.label.empty() ? part.effectId : part.label, part.logContribution);
     add(std::string(), "その他", result.logOther);
     return table;
+}
+
+// A whole number with a comma every three digits.
+std::string groupedText(long long value) {
+    const bool negative = value < 0;
+    // The size as an unsigned number (the sign is put back in front): -(value + 1) is safe for the smallest long long too.
+    const unsigned long long magnitude = negative ? static_cast<unsigned long long>(-(value + 1)) + 1ULL
+                                                  : static_cast<unsigned long long>(value);
+    std::string out = std::to_string(magnitude);
+    for (int i = static_cast<int>(out.size()) - 3; i > 0; i -= 3) out.insert(static_cast<size_t>(i), 1, ',');
+    if (negative) out.insert(0, 1, '-');
+    return out;
+}
+// 「+12.3%」, 「-5.0%」, or 「0.0%」 for what rounds to zero.
+std::string signedPercent(double percent) {
+    char buffer[48];
+    if (std::fabs(percent) < 0.05) std::snprintf(buffer, sizeof(buffer), "0.0%%");
+    else std::snprintf(buffer, sizeof(buffer), "%+.1f%%", percent);
+    return std::string(buffer);
 }
 
 }  // namespace
@@ -211,6 +231,112 @@ WhyModel whyModel(const GameData& data, const Beliefs& beliefs, const ObsLog& ob
     model.hasProduct = !productId.empty();
     if (model.hasProduct) model.product = toTable(explainProductUnits(data, beliefs, obs, day, productId));
     return model;
+}
+
+std::string covariateLabel(const std::string& covariate) {
+    // One per entry of kExperimentCovariates, in its order.
+    static const char* const labels[] = {"雨", "気温", "週末", "給料日"};
+    constexpr size_t count = sizeof(kExperimentCovariates) / sizeof(kExperimentCovariates[0]);
+    static_assert(sizeof(labels) / sizeof(labels[0]) == count, "one label for each covariate");
+    for (size_t i = 0; i < count; ++i) {
+        if (covariate == kExperimentCovariates[i]) return labels[i];
+    }
+    return covariate;
+}
+
+Yen priceTagOf(const VisibleStore& store, const ProductDef& product) { return priceOf(store, product.basePrice, product.id); }
+
+Yen priceTimes(Yen price, int tenths) {
+    if (price <= 0 || tenths <= 0) return 1;
+    // (price x tenths + 5) / 10 rounds to the nearest yen: 248 yen at 0.8 gives 198, at 0.9 gives 223.
+    const Yen scaled = (price * static_cast<Yen>(tenths) + 5) / 10;
+    return scaled > 0 ? scaled : 1;
+}
+
+std::vector<ExperimentRow> experimentRows(const GameData& data, const std::vector<ExperimentPlan>& plans,
+                                          const std::vector<Evidence>& adopted, int today,
+                                          const std::function<bool(const std::string&)>& finished) {
+    std::vector<ExperimentRow> rows;
+    for (const ExperimentPlan& plan : plans) {
+        ExperimentRow row;
+        row.id = plan.id;
+        row.productId = plan.productId;
+        const ProductDef* product = data.product(plan.productId);
+        row.name = product ? shownName(*product) : plan.productId;
+        row.basePrice = plan.basePrice;
+        row.testPrice = plan.testPrice;
+        row.assignmentLabel = plan.assignment == Assignment::Alternate ? "交互" : "くじ";
+        for (size_t i = 0; i < plan.covariates.size(); ++i) {
+            // Joined without spaces: four causes still fit the column.
+            if (i > 0) row.causesLabel += "・";
+            row.causesLabel += covariateLabel(plan.covariates[i]);
+        }
+        row.finished = finished(plan.id);
+        if (row.finished) {
+            row.progress = "終わり";
+        } else {
+            // The experiment's own day count starts at 1 on its first morning (a day before it is shown as the first one).
+            row.progress = std::to_string((std::max)(1, today - plan.startDay + 1)) + "日目／" + std::to_string(plan.days) + "日";
+        }
+        for (const Evidence& evidence : adopted) {
+            if (evidence.id == plan.id) row.adopted = true;
+        }
+        rows.push_back(row);
+    }
+    return rows;
+}
+
+ExperimentResultRow experimentResultRow(const ExperimentResult& result) {
+    ExperimentResultRow row;
+    row.diff = signedPercent(result.effectPercent);
+    row.range = signedPercent(result.lowPercent) + " 〜 " + signedPercent(result.highPercent);
+    // How often chance alone gives a difference this large: 1 / p, rounded to a whole number of times. Under 0.0001 (one in
+    // 10,000) the number is not shown. (A p that is not a number counts as the rare case.)
+    if (!(result.pValue >= 0.0001)) {
+        row.chance = "偶然でもこのくらいの差が出るのは 1万回に1回より少ない";
+    } else {
+        const long long times = static_cast<long long>(std::lround(1.0 / result.pValue));
+        row.chance = "偶然でもこのくらいの差が出るのは " + groupedText((std::max)(1LL, times)) + "回に1回";
+    }
+    row.groups = "試す値段の日 " + std::to_string(result.nTreated) + "日 ・ 今の値段の日 " + std::to_string(result.nControl) + "日";
+    row.warnings = result.warnings;
+    return row;
+}
+
+WhatIfModel whatIfModel(const WhatIfResult& result) {
+    WhatIfModel model;
+    model.available = result.available;
+    if (!result.available) return model;
+    const auto add = [&model](const char* label, const char* note, const Band3& band, bool money) {
+        model.rows.push_back(WhatIfRow{label, note, band, money});
+    };
+    add("売れる数", "今の値段で", result.unitsNow, false);
+    add("売れる数", "新しい値段で", result.unitsNew, false);
+    add("売上", "新しい値段で", result.revenueNew, true);
+    add("粗利", "新しい値段で", result.marginNew, true);
+    add("粗利の差", "今の値段に比べて", result.marginDiff, true);
+    return model;
+}
+
+std::vector<BeliefViewRow> beliefRows(const GameData& data, const Beliefs& beliefs) {
+    std::vector<BeliefViewRow> rows;
+    for (const BeliefRow& belief : beliefs.rows) {
+        BeliefViewRow row;
+        row.effectId = belief.effectId;
+        row.mean = belief.mean;
+        row.sd = belief.sd;
+        row.evidence = belief.evidence;
+        row.certainty = certaintyLabel(belief);
+        for (const EffectDef& effect : data.effects) {
+            if (effect.id != belief.effectId) continue;
+            row.label = effect.label.empty() ? effect.id : effect.label;
+            // An effect that cannot be observed is in the beliefs only because 「聞き込み」 revealed it.
+            row.fromHint = !effect.observable;
+        }
+        if (row.label.empty()) row.label = belief.effectId;   // the screens never draw an empty cell
+        rows.push_back(row);
+    }
+    return rows;
 }
 
 }  // namespace sm
