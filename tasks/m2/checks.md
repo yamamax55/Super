@@ -12,6 +12,7 @@
 | 11-29 01:28 | 同 | 手元の g++ でヘッドレス：基本 種1 を MVP（b36e478 の版）と日ごとに比べる | 365 日の day・customers・revenue・gross_margin・waste・cash_end が全部同じ（M10） | 因果 種2 も completed |
 | 11-29 01:20 | 14cb3e3 | Actions（`docs`・`logic-linux`・`build-test`） | 全部合格 | PNG を目視：experiment-result の聞き込みの知らせの日付が正しい（M5 の直しの確認） |
 | 11-29 01:34 | 作業ツリー（M11〜M14 の直しの後） | `scripts/test-linux.sh`・`check_docs.py`・`check_layers.py` | 24件合格・文書 0件・層 0件 | 直しを外した版（`loadGame` の `zeroDecoys` を消す／売れた数がどの日も同じの判定を消す）では `testCausalSaveResume`（2か所）と `testExperimentFindsPriceEffect`（3個の日）が落ちることを確かめ、戻した |
+| 11-29 01:42 | 1678db7 | Actions run 46212031751（`docs`・`logic-linux`・`build-test`） | 全部合格（ビルド `/WX`・試験 24件・ヘッドレス 365日×種20（基本と因果を交互）・場面5つ EXIT=0） | PNG を目視：causal-day1（実験・仮説の図・もし〜なら・朝の机が重ならない）、experiment-result（結果・注意・知らせの日付） |
 
 ## レビュー指摘と対応
 | ID | 内容 | 頻度×深刻度＝積 | 判断 | 対応 |
@@ -41,4 +42,4 @@
 | 11-29 01:40 | 2211e44 | `git diff 14cb3e3 2211e44 -- src tests`、M11・M12 の直しに絞った観点3（Opus） | P2 1件（M15、積3）。`reviews/claude-20261129-0140-save-determinism-recheck2.md`。前後の版は一致 |
 
 ## 未検証事項
-- M11〜M14 の直しの後の版の Actions（このあと）。
+- なし（Windows の実機の GPU での表示は見ていない。WARP の撮影だけ）。
