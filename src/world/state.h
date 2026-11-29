@@ -17,7 +17,9 @@ struct Lot { std::string productId; int qty = 0; int receivedDay = 0; int expiry
 // An order (tasks/m3-supply: the supplier it went to and the unit cost paid on the day it was placed; the lot keeps that cost).
 struct Order {
     int orderNo = 0; std::string productId; int qty = 0; int placedDay = 0; int arriveDay = 0;
-    std::string supplierId; Yen unitCost = 0;   // unitCost 0: the product's standard cost (an order made without the supplier)
+    // The lot keeps unitCost as paid, 0 too; only an order made without a supplier (no supplierId) takes the product's
+    // standard cost (tasks/m3-sweep B26).
+    std::string supplierId; Yen unitCost = 0;
 };
 
 struct WorldState {

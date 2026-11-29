@@ -107,7 +107,8 @@ TEST_CASE("testCompetitorProblems") {
     for (std::size_t i = 0; i < std::size(expected) && i < problems.size(); ++i) CHECK(problems[i] == expected[i]);
 
     // A competitor (the categories it sells, empty: all; its price index; its category indexes), a product (its category and
-    // its base price) and the price tag the competitor gives it.
+    // its base price) and the price tag the competitor gives it. The border is the tens rounded first (tasks/m3-sweep B22): raw
+    // 99.6 is 98 like raw 100, and raw 94.9 is 95.
     struct PriceRow {
         const char* name;
         std::vector<std::string> categories;
@@ -122,7 +123,9 @@ TEST_CASE("testCompetitorProblems") {
         {"an empty list sells every category", {}, 1.0, {}, "fish", 200, 198},
         {"raw 0", {}, 1.0, {}, "fish", 0, 1},
         {"raw 0.4", {}, 0.004, {}, "fish", 100, 1},
-        {"raw 99.4", {}, 0.994, {}, "fish", 100, 99},
+        {"raw 94.9", {}, 0.949, {}, "fish", 100, 95},
+        {"raw 99.4", {}, 0.994, {}, "fish", 100, 98},
+        {"raw 99.6", {}, 0.996, {}, "fish", 100, 98},
         {"raw 100", {}, 1.0, {}, "fish", 100, 98},
         {"raw 105, halfway goes up", {}, 1.05, {}, "fish", 100, 108},
         {"raw 134.3", {}, 1.343, {}, "fish", 100, 128},

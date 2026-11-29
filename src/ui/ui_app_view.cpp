@@ -1033,8 +1033,6 @@ private:
         ImGui::End();
     }
 
-    // チラシ (detail-ui.md U2.6, tasks/m1-flyer): this week's and next week's flyers, and a draft of next week's: the items with
-    // their sale prices, the districts, the cost, and the buttons that send it or call it off.
     // 競合の値段 (tasks/m1-compprice): the category's products on our shelf, our price tag and the five nearby stores' prices.
     // A price below ours is in amber; a store that does not sell the category shows 「－」. M1's tables do not move.
     void drawCompetitors(const VisibleStore& store) {
@@ -1093,6 +1091,8 @@ private:
         ImGui::End();
     }
 
+    // チラシ (detail-ui.md U2.6, tasks/m1-flyer): this week's and next week's flyers, and a draft of next week's: the items with
+    // their sale prices, the districts, the cost, and the buttons that send it or call it off.
     void drawFlyer(const VisibleStore& store) {
         const bool visible = beginWindow(Window::Flyer);
         if (visible) {
@@ -1464,7 +1464,9 @@ private:
                     if (row.inbound > 0) ImGui::Text("%d", row.inbound);
                     else ImGui::TextDisabled("－");
                     ImGui::TableNextColumn();
-                    if (row.suggest > 0) ImGui::Text("%d", row.suggest);
+                    // For the picked supplier too, so it is a multiple of that supplier's smallest order (tasks/m3-sweep B28).
+                    const int suggest = suggestFor(row, pickedSupplier(row));
+                    if (suggest > 0) ImGui::Text("%d", suggest);
                     else ImGui::TextDisabled("－");
                     // The typed order. Its start is the suggestion; Enter sends it (detail-ui.md U2.4). The draft follows the
                     // suggestion when it moves and nobody is typing, so a stale draft is never sent.

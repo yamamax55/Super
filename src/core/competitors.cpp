@@ -26,9 +26,11 @@ Yen competitorPrice(const CompetitorDef& competitor, const ProductDef& product) 
     if (listed != competitor.categoryIndex.end()) categoryIndex = listed->second;
     // Multiplied in this order only.
     const double raw = static_cast<double>(product.basePrice) * competitor.priceIndex * categoryIndex;
-    if (raw < 100.0) return std::max<Yen>(1, static_cast<Yen>(std::llround(raw)));
-    // Halfway (x5) goes up: 105 -> 110 -> 108.
-    return static_cast<Yen>(std::llround(raw / 10.0) * 10 - 2);
+    const long long tens = std::llround(raw / 10.0) * 10;
+    // The border is the rounded tens, not raw (tasks/m3-sweep B22): 94.9 -> 90 -> 95 yen, 99.4 -> 100 -> 98. Halfway (x5) goes
+    // up: 105 -> 110 -> 108.
+    if (tens >= 100) return static_cast<Yen>(tens - 2);
+    return std::max<Yen>(1, static_cast<Yen>(std::llround(raw)));
 }
 
 std::vector<std::string> competitorProblems(const std::vector<CompetitorDef>& competitors,
