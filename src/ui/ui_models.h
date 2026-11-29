@@ -86,8 +86,12 @@ std::vector<ProductRow> productRows(const GameData& data, const VisibleStore& st
                                     const std::string& categoryId);
 
 // One product of the orders window's table.
+// A supplier an order of the product can go to (tasks/m3-supply): today's unit cost (its costFactor and price rises), and
+// whether it has a stockout today.
+struct SupplierChoice { std::string id, label; int leadDays = 0, minQty = 1; Yen unitCost = 0; bool stopped = false; };
 struct OrderRow {
     std::string productId, name;
+    std::vector<SupplierChoice> choices;  // the main supplier first, then the second one when the product has it
     std::string supplierLabel;
     int leadDays = 0;                     // days until an order arrives
     int minQty = 1;                       // the smallest order, and the multiple every order is a multiple of

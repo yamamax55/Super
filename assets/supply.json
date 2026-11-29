@@ -1,0 +1,7 @@
+{
+  "events": [
+    {"id": "sup_fresh_price_rise", "supplier": "s01", "kind": "price", "from": 60, "to": 120, "factor": 1.15},
+    {"id": "sup_processed_stockout", "supplier": "s03", "kind": "stockout", "from": 200, "to": 203, "factor": 1.0},
+    {"id": "sup_daily_price_rise", "supplier": "s02", "kind": "price", "from": 280, "to": 330, "factor": 1.10}
+  ]
+}

@@ -117,6 +117,7 @@ std::string commandErrorText(CommandError error) {
     case CommandError::Unknown: return "その商品は取り扱っていません。";
     case CommandError::TooLarge: return "人が足りません。";
     case CommandError::NoRoom: return "棚の枠に空きがありません。先にほかの商品を外してください。";
+    case CommandError::NoSupply: return "その仕入れ先は欠品しています。ほかの仕入れ先を選んでください。";
     }
     return "できませんでした。";
 }
@@ -215,6 +216,14 @@ std::vector<OrderRow> orderRows(const GameData& data, const VisibleStore& store,
             row.minQty = supplier->minQty > 0 ? supplier->minQty : 1;
         } else {
             row.supplierLabel = product.supplier;
+        }
+        for (const std::string& id : {product.supplier, product.altSupplier}) {   // tasks/m3-supply
+            const SupplierDef* s = id.empty() ? nullptr : data.supplier(id);
+            if (!s) continue;
+            row.choices.push_back(SupplierChoice{s->id, s->label.empty() ? s->id : s->label, s->leadDays, s->minQty > 0 ? s->minQty : 1,
+                                                 orderUnitCost(product.basePrice, product.costRate, s->costFactor,
+                                                               supplyPriceFactor(data.supply, s->id, store.day)),
+                                                 supplyStopped(data.supply, s->id, store.day)});
         }
         row.stock = stockOf(store, product.id);
         row.inbound = static_cast<int>(inboundOf(store, product.id));

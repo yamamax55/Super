@@ -9,6 +9,7 @@
 #include "core/calendar.h"
 #include "core/competitor_def.h"
 #include "core/seasons.h"
+#include "core/supply.h"
 
 namespace sm {
 
@@ -26,10 +27,12 @@ struct ProductDef {
     double unitsPerBuyer = 1.0;   // q
     double baseUtility = 0.0;
     bool startShelved = true;     // on the shelf at the start (tasks/m1-assort)
+    std::string altSupplier;      // a second supplier to order from ("" none, tasks/m3-supply)
 };
 // u0: the "do not buy" utility; secPerUnit: seconds to stock one unit; slots: the most products on its shelf (tasks/m1-assort)
 struct CategoryDef { std::string id, label; double u0 = 0.0; double secPerUnit = 0.0; int slots = 1; };
-struct SupplierDef { std::string id, label; int leadDays = 1; int minQty = 1; };
+// costFactor: its unit costs against the standard (tasks/m3-supply; a second supplier is a little cheaper and slower).
+struct SupplierDef { std::string id, label; int leadDays = 1; int minQty = 1; double costFactor = 1.0; };
 struct SegmentDef {
     std::string id, label;
     double priceSens = 1.0;                       // multiplies the effects with segmentScale "priceSens" (eff_price_util)
@@ -103,6 +106,7 @@ struct GameData {
     ScenarioDef scenario;                  // scenarios.json: the first scenario (one for now)
     std::vector<CompetitorDef> competitors;   // competitors.json, id order: their price tables (tasks/m1-compprice)
     SeasonData seasons;                    // seasons.json: the categories' months and the yearly events (tasks/m3-season)
+    std::vector<SupplyEvent> supply;       // supply.json: the suppliers' price rises and stockouts (tasks/m3-supply), id order
     std::string rulesFingerprint;          // 16 hex digits (docs/detail-save-data.md section 3.2)
     std::string assetsDir;                 // where it was read from (sim/ reads events.json from it in the causal mode)
 

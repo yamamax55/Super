@@ -9,7 +9,10 @@
 
 namespace sm {
 
-struct OrderView { int orderNo = 0; std::string productId; int qty = 0; int arriveDay = 0; };
+struct OrderView {
+    int orderNo = 0; std::string productId; int qty = 0; int arriveDay = 0;
+    std::string supplierId; Yen unitCost = 0;   // tasks/m3-supply
+};
 // A weekly flyer (tasks/m1-flyer): seven days from startDay (a Monday), the sale prices and the districts it goes to.
 struct FlyerItem { std::string productId; Yen price = 0; };
 struct Flyer {

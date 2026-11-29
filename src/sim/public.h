@@ -19,7 +19,7 @@ enum class GameMode { Basic, Causal };
 struct GameDeleter { void operator()(Game* game) const; };   // Game is opaque here
 using GamePtr = std::unique_ptr<Game, GameDeleter>;
 enum class AdvanceMode { OneDay, ToWeekEnd, ToNextNotice };
-enum class CommandError { None, NotMorning, Locked, BadValue, TooSmall, NoMoney, Unknown, TooLarge, NoRoom };
+enum class CommandError { None, NotMorning, Locked, BadValue, TooSmall, NoMoney, Unknown, TooLarge, NoRoom, NoSupply };
 struct CommandReceipt { bool accepted = false; CommandError error = CommandError::None; };
 struct Notice { int day = 0; std::string text; bool stop = false; };   // UTF-8
 
@@ -42,7 +42,10 @@ std::uint64_t beliefSeed(const Game& game);              // deriveSeed(world see
 std::uint64_t stateHash(const Game& game);               // FNV-1a 64 of the canonical save body (tests D and S)
 
 CommandReceipt setPrice(Game& game, const std::string& productId, Yen price);
-CommandReceipt placeOrder(Game& game, const std::string& productId, int qty);
+// An order of the product from supplierId (tasks/m3-supply): its main supplier or its altSupplier ("" the main one; another
+// supplier: BadValue). The unit cost is the supplier's of the day (costFactor and price rises) and is paid now. A supplier in a
+// stockout: NoSupply.
+CommandReceipt placeOrder(Game& game, const std::string& productId, int qty, const std::string& supplierId = std::string());
 // The business hours (tasks/m1-staff): opening 0..720, closing 1020..1440, in steps of 15 minutes (else BadValue). TooLarge when
 // the registers can no longer be staffed in the new hours. Morning only.
 CommandReceipt setBusinessHours(Game& game, int openMinute, int closeMinute);

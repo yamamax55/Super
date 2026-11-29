@@ -14,7 +14,11 @@
 namespace sm {
 
 struct Lot { std::string productId; int qty = 0; int receivedDay = 0; int expiryDay = 0; Yen unitCost = 0; };
-struct Order { int orderNo = 0; std::string productId; int qty = 0; int placedDay = 0; int arriveDay = 0; };
+// An order (tasks/m3-supply: the supplier it went to and the unit cost paid on the day it was placed; the lot keeps that cost).
+struct Order {
+    int orderNo = 0; std::string productId; int qty = 0; int placedDay = 0; int arriveDay = 0;
+    std::string supplierId; Yen unitCost = 0;   // unitCost 0: the product's standard cost (an order made without the supplier)
+};
 
 struct WorldState {
     int day = 0;
