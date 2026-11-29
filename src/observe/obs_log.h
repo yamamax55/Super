@@ -14,6 +14,7 @@ struct DaySummary {
     int day = 0; bool rain = false; int maxTemp = 0; bool weekend = false; bool payday = false;
     std::array<int, 3> customers{};
     Yen revenue = 0, grossMargin = 0, waste = 0, costs = 0, cashEnd = 0;
+    Yen labor = 0, utilities = 0, rent = 0, flyer = 0;   // the parts of costs (tasks/m1-books)
     std::array<double, 3> waitMinutes{};   // the mean wait at the registers by band (tasks/m1-staff)
     int waitedTooLong = 0;                 // visitors who waited too long or found no register (what the staff hear)
 };

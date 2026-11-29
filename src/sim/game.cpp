@@ -21,7 +21,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 7;   // docs/versions.md (7: the weekly flyer, tasks/m1-flyer)
+constexpr int kSaveVersion = 8;   // docs/versions.md (8: the parts of a day's costs on record, tasks/m1-books)
 
 class Game {
 public:
@@ -147,7 +147,7 @@ json saveBody(const Game& g) {
     json days = json::array();
     for (const auto& s : g.obs.days)
         days.push_back({s.day, s.rain, s.maxTemp, s.weekend, s.payday, s.customers, s.revenue, s.grossMargin, s.waste, s.costs, s.cashEnd,
-                        s.waitMinutes, s.waitedTooLong});
+                        s.waitMinutes, s.waitedTooLong, s.labor, s.utilities, s.rent, s.flyer});
     json products = json::array();
     for (const auto& p : g.obs.products)
         products.push_back({p.day, p.productId, p.sold, p.stockout, p.revenue, p.discarded, p.markdownSold});
@@ -507,6 +507,8 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
             d.customers = s[5].get<std::array<int, 3>>();
             d.revenue = s[6]; d.grossMargin = s[7]; d.waste = s[8]; d.costs = s[9]; d.cashEnd = s[10];
             d.waitMinutes = s[11].get<std::array<double, 3>>(); d.waitedTooLong = s[12];
+            d.labor = s[13]; d.utilities = s[14]; d.rent = s[15]; d.flyer = s[16];
+            if (d.labor + d.utilities + d.rent + d.flyer != d.costs) { error = "保存の帳簿が正しくありません"; return nullptr; }
             g->obs.days.push_back(d);
         }
         for (const auto& p : j.at("obs").at("products"))
