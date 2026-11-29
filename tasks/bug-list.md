@@ -25,10 +25,10 @@
 | B19 | 2026-11-29 | `tools/import_products.py` が products.json の secPerUnit・slots・startShelved を出さない（CI では使わない） | 1×3＝3 | tasks/m1-assort/progress.md | 未 |
 | B20 | 2026-11-29 | 保存の読み手が「動いている実験の商品は棚にある」を確かめない（命令では作れない状態。書き換えた保存だけ） | 1×3＝3 | tasks/m1-assort/checks.md | 未 |
 | B21 | 2026-11-29 | 因果のモードで、テレビの出来事が、プレイヤーが外した日配の品を引くと効果が消える（ヒントは出る） | 1×3＝3 | tasks/m1-assort/reviews/claude-20261129-0935-opus-rereview.md | 未 |
-| B22 | 2026-11-29 | 競合の値段の丸めで、raw 99.5〜99.99 は 100 円、raw 100〜104.99 は 98 円になり、高い方が安く見える（表示だけ） | 2×1＝2 | tasks/m1-compprice/checks.md | 未 |
-| B23 | 2026-11-29 | `ui_app_view.cpp` の `drawFlyer` の説明のコメントが `drawCompetitors` の上に残っている | 1×1＝1 | tasks/m1-compprice/checks.md | 未 |
+| B22 | 2026-11-29 | 競合の値段の丸めで、raw 99.5〜99.99 は 100 円、raw 100〜104.99 は 98 円になり、高い方が安く見える（表示だけ） | 2×1＝2 | tasks/m1-compprice/checks.md | 直した（m3-sweep） |
+| B23 | 2026-11-29 | `ui_app_view.cpp` の `drawFlyer` の説明のコメントが `drawCompetitors` の上に残っている | 1×1＝1 | tasks/m1-compprice/checks.md | 直した（m3-sweep） |
 | B24 | 2026-11-29 | 競合の重みの和が `exp(outsideAttraction)` にほぼ等しいデータでは、「家で済ませる」の重みが桁落ちし、初めの割合が M1 と 1e-12 を超えてずれうる（今のデータでは起きない） | 1×2＝2 | tasks/m3-compete/checks.md | 未 |
 | B25 | 2026-11-29 | 開店の日の「なぜ？」で、開店（`comp.open`）の分が「その他」に入る（効果でないので入れ替えの対象にならない） | 1×3＝3 | tasks/m3-rivals/checks.md | 直した（m3-rivals B2） |
-| B26 | 2026-11-29 | 払った原価が 0 円に丸まった発注は、届くと標準の原価のロットになる（倍率が 1 未満のデータだけ。今のデータでは起きない） | 1×3＝3 | tasks/m3-supply/checks.md | 未 |
+| B26 | 2026-11-29 | 払った原価が 0 円に丸まった発注は、届くと標準の原価のロットになる（倍率が 1 未満のデータだけ。今のデータでは起きない） | 1×3＝3 | tasks/m3-supply/checks.md | 直した（m3-sweep） |
 | B27 | 2026-11-29 | 0 日目に始まる仕入れの出来事は知らせが出ない（今の予定は 60 日目から） | 1×2＝2 | tasks/m3-supply/checks.md | 未 |
-| B28 | 2026-11-29 | 発注の窓の「案」の列は主な仕入れ先の最小の数のままで、入力の初めの数（選んだ仕入れ先の最小の数に切り上げ）と食い違う | 2×2＝4 | tasks/m3-supply/checks.md | 未 |
+| B28 | 2026-11-29 | 発注の窓の「案」の列は主な仕入れ先の最小の数のままで、入力の初めの数（選んだ仕入れ先の最小の数に切り上げ）と食い違う | 2×2＝4 | tasks/m3-supply/checks.md | 直した（m3-sweep） |

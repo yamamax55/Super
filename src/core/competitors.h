@@ -12,8 +12,9 @@ namespace sm {
 bool sellsCategory(const CompetitorDef& competitor, const std::string& categoryId);
 
 // The competitor's price tag of the product: 0 when it does not sell the product's category. raw = basePrice x priceIndex x
-// categoryIndex[category] (1 when not listed). Below 100 yen: rounded to the nearest yen, at least 1. From 100 yen: rounded
-// to the nearest 10 yen, then 2 yen off (134.3 -> 128, 158 -> 158, 189.6 -> 188).
+// categoryIndex[category] (1 when not listed). raw rounded to the nearest 10 yen decides: 100 yen or more, that value with
+// 2 yen off (134.3 -> 128, 158 -> 158, 189.6 -> 188); less, raw rounded to the nearest yen, at least 1 (94.9 -> 95). So raw
+// 99.4 and 99.6 both give 98 (tasks/m3-sweep B22).
 Yen competitorPrice(const CompetitorDef& competitor, const ProductDef& product);
 // The same at another price index per mille (tasks/m3-rivals B2: the index the competitor holds this week).
 Yen competitorPriceAt(const CompetitorDef& competitor, const ProductDef& product, int indexPermille);

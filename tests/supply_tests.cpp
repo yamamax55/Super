@@ -307,4 +307,10 @@ TEST_CASE("testSupplyInTheWorld") {
     sm::receiveOrders(data, w);
     REQUIRE(w.lots.size() == 1u);
     CHECK(w.lots.front().unitCost == 127);
+    // G (tasks/m3-sweep B26): an order with a supplier that paid a cost rounded to 0 gives a lot of cost 0, not the product's
+    // standard cost. It comes after the lot of the same day that arrived first.
+    w.orders.push_back(sm::Order{2, cabbage->id, 3, 4, 5, "s01", 0});
+    sm::receiveOrders(data, w);
+    REQUIRE(w.lots.size() == 2u);
+    CHECK(w.lots.back().unitCost == 0);
 }
