@@ -59,12 +59,12 @@ TEST_CASE("testCausalSaveResume") {
     ExperimentPlan first;
     first.productId = data.products.front().id;
     first.testPrice = static_cast<long long>(data.products.front().basePrice * 0.8);
-    first.days = 7;
+    first.days = 8;   // k = 3 (intercept, treatment, one covariate): at least k + 5 = 8 days
     first.covariates = {"cal.weekend"};
     REQUIRE(startExperiment(*g, first).accepted);
     CHECK(startExperiment(*g, first).error == CommandError::Locked);   // one at a time
     CHECK(setPrice(*g, first.productId, data.products.front().basePrice).error == CommandError::Locked);
-    for (int i = 0; i < 8; ++i) morningAndDay(*g, 13);
+    for (int i = 0; i < 9; ++i) morningAndDay(*g, 13);
     REQUIRE(experimentFinished(*g, "exp1"));
     adoptEstimate(*g, "exp1");
     ExperimentPlan second = first;
