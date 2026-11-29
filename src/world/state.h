@@ -41,9 +41,5 @@ int takeUnits(WorldState& w, const std::string& productId, int qty, Yen& costOut
 Yen unitCost(const ProductDef& p);
 // The band's hours under the world's business hours.
 double worldBandHours(const WorldState& w, int band);
-// The fewest staff who can work the registers by band when one works at most maxHoursPerDay hours in a day and stays the
-// whole of each band worked (tasks/m1-staff). A band of 0 hours needs nobody. INT_MAX when a band alone is longer than
-// maxHoursPerDay and has a register.
-int minStaffNeeded(const std::array<int, 3>& registers, const std::array<double, 3>& hours, int maxHoursPerDay);
 
 }  // namespace sm

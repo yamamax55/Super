@@ -28,6 +28,16 @@ TEST_CASE("testDataValidationCollectsAll") {
         CHECK(result.data.categories.size() == 15);
         CHECK(result.data.segments.size() == 6);
         CHECK(result.data.districts.size() == 4);
+
+        // The store's start must pass the checks of a save of it (m1-staff reviews P2): a time off the 15-minute steps and
+        // registers the 8 staff cannot work (8 in every band) are two problems.
+        sm::GameData shifted = result.data;
+        shifted.store.openMinute = 9 * 60 + 5;
+        shifted.store.startRegisters[0] = shifted.store.startRegisters[1] = shifted.store.startRegisters[2] = shifted.store.staffCount;
+        const std::vector<std::string> storeProblems = sm::validateGameData(shifted);
+        CHECK(storeProblems.size() == 2u);
+        CHECK(lists(storeProblems, "store: the business hours must be in steps of 15 minutes"));
+        CHECK(lists(storeProblems, "store: the staff cannot work startRegisters in the business hours"));
     }
 
     SUBCASE("a damaged GameData returns every problem, not only the first") {

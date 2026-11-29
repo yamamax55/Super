@@ -373,8 +373,9 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         g->world.closeMinute = w.at("closeMinute");
         g->world.registers = w.at("registers").get<std::array<int, 3>>();
         const auto& reg = g->world.registers;
+        const int most = data.store.staffCount;   // checked before the search of staffable (m1-staff reviews P2)
         if (!validHours(g->world.openMinute, g->world.closeMinute) || reg[0] < 0 || reg[1] < 0 || reg[2] < 0
-            || !staffable(data, g->world, reg)) {
+            || reg[0] > most || reg[1] > most || reg[2] > most || !staffable(data, g->world, reg)) {
             error = "保存の人の配置が正しくありません";
             return nullptr;
         }

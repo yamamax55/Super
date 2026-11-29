@@ -9,7 +9,6 @@
 namespace sm {
 
 double bandHours(const StoreDef& store, int band);   // morning [open,12:00), afternoon 12-17, evening [17:00,close); never negative
-double bandHours(int openMinute, int closeMinute, int band);   // the same for given business hours
 // The cause holding the band's hours of the day (observable; tasks/m1-staff): "store.hours[<band>]".
 std::string hoursCause(int band);
 // Expected visitors of the segment from the district in the band: households * exp(base + visit effects) * hours * share,

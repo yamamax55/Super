@@ -264,6 +264,25 @@ TEST_CASE("testSaleBoundaries") {
     runDay(data, truth, belowZero);
     CHECK(belowZero.cash == -1);
     CHECK(belowZero.gameOver);
+
+    // G (m1-staff S1, 10 x 3 = 30): a move of the reputation below one point a day is carried, not lost to rounding. Only the
+    // return to the normal moves it here: 0.004 x the gap of 0.1 is 0.4 points a day, so the third day makes the first point,
+    // up from 400 and down from 600 alike (trunc toward 0), and the rest is carried.
+    TrueParams returning = truth;
+    returning.coefs.at("eff_stockout_rep") = 0.0;
+    returning.coefs.at("eff_wait_rep") = 0.0;
+    returning.coefs.at("eff_rep_return") = 0.004;
+    const struct { int from; int afterTwo; int afterThree; } moves[] = {{400, 400, 401}, {600, 600, 599}};
+    for (const auto& m : moves) {
+        WorldState w = stateOn(data, plenty, 0);
+        w.reputation = m.from;
+        runDay(data, returning, w);
+        runDay(data, returning, w);
+        CHECK(w.reputation == m.afterTwo);
+        runDay(data, returning, w);
+        CHECK(w.reputation == m.afterThree);
+        CHECK(w.reputationCarry == doctest::Approx(m.from < 500 ? 0.2 : -0.2).epsilon(1e-6));
+    }
 }
 
 TEST_CASE("testDayCustomersInRange") {

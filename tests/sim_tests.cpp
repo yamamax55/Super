@@ -226,6 +226,9 @@ TEST_CASE("testSaveRejectsMismatch") {
         {"unknown-order.json", [](nlohmann::json& j) { j["orders"][0][1] = "u_999"; }},
         {"day-skew.json", [](nlohmann::json& j) { j["today"]["day"] = 7; }},
         {"old-version.json", [](nlohmann::json& j) { j["saveVersion"] = 1; }},
+        // m1-staff reviews P2 (1 x 8 = 8): more registers than the staff is refused before the search over the counts.
+        {"huge-registers.json", [](nlohmann::json& j) { j["world"]["registers"] = {1000000000, 0, 1000000000}; }},
+        {"odd-hours.json", [](nlohmann::json& j) { j["world"]["openMinute"] = 545; }},
     };
     for (const Bad& b : bad) {
         const std::string f = rewrittenSave(good, b.edit, b.name);

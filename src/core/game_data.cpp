@@ -1,6 +1,7 @@
 #include "core/game_data.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -345,10 +346,21 @@ std::vector<std::string> collectProblems(const GameData& data) {
     if (store.staffCount < 0 || store.wagePerHour < 0 || store.maxHoursPerDay < 1) {
         problems.push_back("store: staffCount and wagePerHour must be 0 or more, maxHoursPerDay 1 or more");
     }
+    bool registersInRange = true;
     for (int band = 0; band < 3; ++band) {
         if (store.startRegisters[band] < 0 || store.startRegisters[band] > store.staffCount) {
             problems.push_back("store: startRegisters must be within 0..staffCount " + counted(store.startRegisters[band]));
+            registersInRange = false;
         }
+    }
+    // The start must pass the same checks as a save of it (m1-staff reviews P2): steps of 15 minutes, and registers the staff
+    // can work.
+    if (store.openMinute % 15 != 0 || store.closeMinute % 15 != 0) problems.push_back("store: the business hours must be in steps of 15 minutes");
+    const std::array<int, 3> start{store.startRegisters[0], store.startRegisters[1], store.startRegisters[2]};
+    const std::array<double, 3> hours{bandHours(store.openMinute, store.closeMinute, 0), bandHours(store.openMinute, store.closeMinute, 1),
+                                      bandHours(store.openMinute, store.closeMinute, 2)};
+    if (registersInRange && minStaffNeeded(start, hours, store.maxHoursPerDay) > store.staffCount) {
+        problems.push_back("store: the staff cannot work startRegisters in the business hours");
     }
     if (!(store.serviceMin > 0.0 && store.maxWaitMin > 0.0)) problems.push_back("store: serviceMin and maxWaitMin must be above 0");
     checkIds("segments", data.segments, problems);
@@ -385,6 +397,45 @@ std::vector<std::string> collectProblems(const GameData& data) {
 }  // namespace
 
 std::vector<std::string> validateGameData(const GameData& data) { return collectProblems(data); }
+
+double bandHours(int openMinute, int closeMinute, int band) {
+    switch (band) {
+        case 0: return std::max(0, 12 * 60 - openMinute) / 60.0;
+        case 1: return 5.0;   // the afternoon is fixed
+        case 2: return std::max(0, closeMinute - 17 * 60) / 60.0;
+        default: return 0.0;
+    }
+}
+
+int minStaffNeeded(const std::array<int, 3>& registers, const std::array<double, 3>& hours, int maxHoursPerDay) {
+    std::array<int, 3> n{};
+    for (int b = 0; b < 3; ++b) {
+        n[b] = hours[b] > 0.0 ? std::max(0, registers[b]) : 0;
+        if (n[b] > 0 && hours[b] > maxHoursPerDay) return INT_MAX;
+    }
+    // Whether one person can work these bands in a day. A person works one band, two or all three.
+    const auto fits = [&](bool b0, bool b1, bool b2) {
+        return (b0 ? hours[0] : 0.0) + (b1 ? hours[1] : 0.0) + (b2 ? hours[2] : 0.0) <= maxHoursPerDay;
+    };
+    const int all = fits(true, true, true) ? std::min({n[0], n[1], n[2]}) : 0;
+    int best = INT_MAX;
+    for (int x012 = 0; x012 <= all; ++x012) {
+        const int max01 = fits(true, true, false) ? std::min(n[0], n[1]) - x012 : 0;
+        for (int x01 = 0; x01 <= max01; ++x01) {
+            const int max02 = fits(true, false, true) ? std::min(n[0] - x012 - x01, n[2] - x012) : 0;
+            for (int x02 = 0; x02 <= max02; ++x02) {
+                const int max12 = fits(false, true, true) ? std::min(n[1] - x012 - x01, n[2] - x012 - x02) : 0;
+                for (int x12 = 0; x12 <= max12; ++x12) {
+                    const int r0 = n[0] - x012 - x01 - x02, r1 = n[1] - x012 - x01 - x12, r2 = n[2] - x012 - x02 - x12;
+                    if (r0 < 0 || r1 < 0 || r2 < 0) continue;
+                    best = std::min(best, x012 + x01 + x02 + x12 + r0 + r1 + r2);
+                }
+            }
+        }
+    }
+    return best;
+}
+
 
 DataResult loadGameData(const std::string& dir) {
     DataResult result;

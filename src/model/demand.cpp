@@ -33,15 +33,6 @@ bool onShelf(const std::map<std::string, bool>& inStock, const std::string& prod
 
 }  // namespace
 
-double bandHours(int openMinute, int closeMinute, int band) {
-    switch (band) {
-        case 0: return std::max(0, 12 * 60 - openMinute) / 60.0;
-        case 1: return 5.0;   // the afternoon is fixed
-        case 2: return std::max(0, closeMinute - 17 * 60) / 60.0;
-        default: return 0.0;
-    }
-}
-
 double bandHours(const StoreDef& store, int band) { return bandHours(store.openMinute, store.closeMinute, band); }
 
 std::string hoursCause(int band) { return "store.hours[" + std::to_string(band) + "]"; }

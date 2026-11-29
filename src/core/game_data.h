@@ -2,6 +2,7 @@
 // The game's data read from assets/*.json (docs/detail-save-data.md section 2). MVP scope (tasks/mvp/task.md): one store, no
 // competitors' AI, no flyers, no staff detail, no experiments.
 #include <cstdint>
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -56,6 +57,15 @@ struct StoreDef {
     int startReputation = 500;   // 0..1000
     double minPriceRatio = 0.3, maxPriceRatio = 3.0;
 };
+
+// The band's hours for the business hours: morning [open, 12:00), afternoon 12-17 (fixed), evening [17:00, close); never
+// negative.
+double bandHours(int openMinute, int closeMinute, int band);
+// The fewest staff who can work the registers by band when one works at most maxHoursPerDay hours in a day and stays the
+// whole of each band worked (tasks/m1-staff). A band of 0 hours needs nobody. INT_MAX when a band alone is longer than
+// maxHoursPerDay and has a register. The counts are expected within 0..staffCount (the callers check it first: the search
+// is over the counts).
+int minStaffNeeded(const std::array<int, 3>& registers, const std::array<double, 3>& hours, int maxHoursPerDay);
 
 struct GameData {
     std::vector<ProductDef> products;      // id order
