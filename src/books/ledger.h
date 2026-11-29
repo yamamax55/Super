@@ -18,6 +18,11 @@ struct LedgerTotals {
 // The totals of the day summaries with fromDay <= day <= toDay. No day on record in the range (or toDay < fromDay): all 0.
 LedgerTotals ledgerTotals(const ObsLog& log, int fromDay, int toDay);
 
+// The weekly report (tasks/m1-books): the 7 days up to the latest day on record (that day included) and the 7 days before them.
+// Without a day on record both are empty (days 0); without a day in the earlier 7, that one is.
+struct WeekLedger { LedgerTotals latest, before; };
+WeekLedger weekLedger(const ObsLog& log);
+
 struct MonthLedger {
     int year = 0, month = 0;      // the calendar month
     int firstDay = 0, lastDay = 0;  // its first and last game day (game day 0 is cal.start; the first month starts at day 0)

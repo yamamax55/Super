@@ -102,6 +102,24 @@ TEST_CASE("testLedgerTotals") {
         }
     }
 
+    // The weekly report (independent review P2, 2 x 3 = 6): the latest 7 days and the 7 before, at the bounds.
+    {
+        const struct { int firstDay, lastDay; int latest, before; long long latestRevenue; } weeks[] = {
+            {0, 2, 3, 0, 3003},      // fewer than 7 days: those only, no earlier week
+            {0, 6, 7, 0, 7021},      // exactly 7
+            {0, 13, 7, 7, 7070},     // exactly 14: both full
+            {0, 14, 7, 7, 7077},     // 15: the first day falls out
+        };
+        for (const auto& w : weeks) {
+            const sm::WeekLedger week = sm::weekLedger(logOf(w.firstDay, w.lastDay));
+            INFO("the days " << w.firstDay << " .. " << w.lastDay);
+            CHECK(week.latest.days == w.latest);
+            CHECK(week.before.days == w.before);
+            CHECK(week.latest.revenue == w.latestRevenue);
+        }
+        CHECK(sm::weekLedger(ObsLog()).latest.days == 0);
+    }
+
     // The derived values follow their formulas.
     {
         const sm::LedgerTotals totals = sm::ledgerTotals(logOf(3, 5), 3, 5);

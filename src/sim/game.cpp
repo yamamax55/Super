@@ -489,44 +489,45 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
             return nullptr;
         }
         for (const auto& l : j.at("lots")) {
-            Lot lot{l[0], l[1], l[2], l[3], l[4]};
+            Lot lot{l.at(0), l.at(1), l.at(2), l.at(3), l.at(4)};
             if (lot.qty < 0 || !data.product(lot.productId)) { error = "保存の在庫が正しくありません"; return nullptr; }
             g->world.lots.push_back(lot);
         }
         for (const auto& o : j.at("orders")) {
-            Order order{o[0], o[1], o[2], o[3], o[4]};
+            Order order{o.at(0), o.at(1), o.at(2), o.at(3), o.at(4)};
             if (order.qty <= 0 || !data.product(order.productId) || order.arriveDay < g->world.day) {
                 error = "保存の発注が正しくありません";
                 return nullptr;
             }
             g->world.orders.push_back(order);
         }
+        // Rows are read with .at (m1-books save review P1): a short row of a rewritten save throws and is refused, not read past.
         for (const auto& s : j.at("obs").at("days")) {
             DaySummary d;
-            d.day = s[0]; d.rain = s[1]; d.maxTemp = s[2]; d.weekend = s[3]; d.payday = s[4];
-            d.customers = s[5].get<std::array<int, 3>>();
-            d.revenue = s[6]; d.grossMargin = s[7]; d.waste = s[8]; d.costs = s[9]; d.cashEnd = s[10];
-            d.waitMinutes = s[11].get<std::array<double, 3>>(); d.waitedTooLong = s[12];
-            d.labor = s[13]; d.utilities = s[14]; d.rent = s[15]; d.flyer = s[16];
+            d.day = s.at(0); d.rain = s.at(1); d.maxTemp = s.at(2); d.weekend = s.at(3); d.payday = s.at(4);
+            d.customers = s.at(5).get<std::array<int, 3>>();
+            d.revenue = s.at(6); d.grossMargin = s.at(7); d.waste = s.at(8); d.costs = s.at(9); d.cashEnd = s.at(10);
+            d.waitMinutes = s.at(11).get<std::array<double, 3>>(); d.waitedTooLong = s.at(12);
+            d.labor = s.at(13); d.utilities = s.at(14); d.rent = s.at(15); d.flyer = s.at(16);
             if (d.labor + d.utilities + d.rent + d.flyer != d.costs) { error = "保存の帳簿が正しくありません"; return nullptr; }
             g->obs.days.push_back(d);
         }
         for (const auto& p : j.at("obs").at("products"))
-            g->obs.products.push_back(ProductDay{p[0], p[1], p[2].get<std::array<int, 3>>(), p[3].get<std::array<bool, 3>>(), p[4], p[5], p[6]});
-        for (const auto& c : j.at("obs").at("causes")) g->obs.causes.push_back(DayCauses{c[0], c[1].get<Causes>()});
-        for (const auto& n : j.at("notices")) g->notices.push_back(Notice{n[0], n[1], n[2]});
+            g->obs.products.push_back(ProductDay{p.at(0), p.at(1), p.at(2).get<std::array<int, 3>>(), p.at(3).get<std::array<bool, 3>>(), p.at(4), p.at(5), p.at(6)});
+        for (const auto& c : j.at("obs").at("causes")) g->obs.causes.push_back(DayCauses{c.at(0), c.at(1).get<Causes>()});
+        for (const auto& n : j.at("notices")) g->notices.push_back(Notice{n.at(0), n.at(1), n.at(2)});
         g->mode = j.at("mode") == "causal" ? GameMode::Causal : GameMode::Basic;
         g->inquiredDay = j.at("inquiredDay");
-        for (const auto& h : j.at("hints")) g->obs.hints.push_back(Hint{h[0], h[1], h[2]});
+        for (const auto& h : j.at("hints")) g->obs.hints.push_back(Hint{h.at(0), h.at(1), h.at(2)});
         for (const auto& e : j.at("experiments")) {
             ExperimentPlan plan;
-            plan.id = e[0]; plan.productId = e[1]; plan.basePrice = e[2]; plan.testPrice = e[3]; plan.startDay = e[4]; plan.days = e[5];
-            plan.assignment = e[6] == "lottery" ? Assignment::Lottery : Assignment::Alternate;
-            plan.covariates = e[7].get<std::vector<std::string>>();
+            plan.id = e.at(0); plan.productId = e.at(1); plan.basePrice = e.at(2); plan.testPrice = e.at(3); plan.startDay = e.at(4); plan.days = e.at(5);
+            plan.assignment = e.at(6) == "lottery" ? Assignment::Lottery : Assignment::Alternate;
+            plan.covariates = e.at(7).get<std::vector<std::string>>();
             if (!data.product(plan.productId) || !validatePlan(plan).empty()) { error = "保存の実験が正しくありません"; return nullptr; }
             g->experiments.push_back(plan);
         }
-        for (const auto& a : j.at("adopted")) g->adopted.push_back(Evidence{a[0], a[1], a[2], a[3]});
+        for (const auto& a : j.at("adopted")) g->adopted.push_back(Evidence{a.at(0), a.at(1), a.at(2), a.at(3)});
         if (g->mode == GameMode::Causal) {
             std::vector<std::string> problems;
             g->hidden = loadHiddenEvents(data.assetsDir, problems);
@@ -540,7 +541,7 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
             return nullptr;
         }
         g->today.weather = weatherOfDay(data, g->seed, g->today.day);
-        for (const auto& d : t.at("discards")) g->today.discards.push_back(Discard{d[0], d[1], d[2]});
+        for (const auto& d : t.at("discards")) g->today.discards.push_back(Discard{d.at(0), d.at(1), d.at(2)});
         g->today.waste = t.at("waste");
         return g;
     } catch (const std::exception&) {

@@ -24,6 +24,15 @@ LedgerTotals ledgerTotals(const ObsLog& log, int fromDay, int toDay) {
     return totals;
 }
 
+WeekLedger weekLedger(const ObsLog& log) {
+    WeekLedger week;
+    if (log.days.empty()) return week;
+    const int last = log.days.back().day;
+    week.latest = ledgerTotals(log, last - 6, last);
+    week.before = ledgerTotals(log, last - 13, last - 7);
+    return week;
+}
+
 std::vector<MonthLedger> monthLedgers(const Calendar& cal, const ObsLog& log) {
     std::vector<MonthLedger> months;
     if (log.days.empty()) return months;

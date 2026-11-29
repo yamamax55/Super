@@ -441,13 +441,12 @@ LedgerTable ledgerTable(const std::vector<std::string>& columns, const std::vect
 
 LedgerTable weekTable(const ObsLog& obs) {
     if (obs.days.empty()) return LedgerTable{{}, {}, "まだ週報はありません"};
-    const int last = obs.days.back().day;
+    const WeekLedger week = weekLedger(obs);
     std::vector<std::string> columns{"直近7日"};
-    std::vector<LedgerTotals> totals{ledgerTotals(obs, last - 6, last)};
-    const LedgerTotals before = ledgerTotals(obs, last - 13, last - 7);
-    if (before.days > 0) {
+    std::vector<LedgerTotals> totals{week.latest};
+    if (week.before.days > 0) {
         columns.push_back("その前の7日");
-        totals.push_back(before);
+        totals.push_back(week.before);
     }
     return ledgerTable(columns, totals);
 }

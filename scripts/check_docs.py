@@ -25,7 +25,8 @@ for path in sorted(root.rglob("*.md")):
             problems.append(f"{rel}:{n}: lone CR")
         if any(ord(c) < 0x20 and c != "\t" for c in body):
             problems.append(f"{rel}:{n}: control character")
-        for target in link.findall(body):
+        # Text in inline code (`...`) is not a link: C++ such as `operator[](idx)` would look like one.
+        for target in link.findall(re.sub(r"`[^`]*`", "", body)):
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
             file_part = target.split("#", 1)[0]
