@@ -42,6 +42,8 @@ struct SegmentDef {
     std::map<std::string, double> baseCategory;   // category id -> log rate of buying the category
 };
 struct DistrictDef { std::string id, label; std::map<std::string, double> households; };   // segment id -> households
+// A change of the town (tasks/m3-town): from its day on, the households of a segment in a district move by households.
+struct TownChange { std::string id, label, district, segment; int day = 0; double households = 0.0; };
 struct EffectDef {
     std::string id, target, source, form, label;  // target: visit_rate | store_attraction | category_rate | utility | reputation_delta
     std::vector<std::string> scopeSegments, scopeCategories, scopeBands;   // empty or "*": all
@@ -100,6 +102,7 @@ struct GameData {
     std::vector<SupplierDef> suppliers;
     std::vector<SegmentDef> segments;      // id order
     std::vector<DistrictDef> districts;    // id order
+    std::vector<TownChange> townChanges;   // town.json "changes", id order (tasks/m3-town)
     std::vector<EffectDef> effects;        // id order
     StoreDef store;
     Calendar calendar;

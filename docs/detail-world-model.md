@@ -156,7 +156,7 @@ share[s,d] = exp(A_self[s]) / ( exp(A_self[s]) + Σ_k near(k,d) × exp(A_k[s]) +
 A_k[s]     = store_attraction[s,k] − distCoef[s] × dist(k,d)
 ```
 
-- `H[s,d]`：地区 d の客層 s の世帯数（`town.json`。M1-9 で国勢調査から調律）。
+- `H[s,d]`：地区 d の客層 s の世帯数（`town.json`。M1-9 で国勢調査から調律）。m3-town の実装：`town.json` の `changes`（決まった日の世帯の増減）の、その日までの和を原因 `town.homes[s@d]` にし、`H[s,d]` に足す（0 未満にはしない）。
 - `A_out`：どの店にも来ない（家で済ませる）効用。`town.json` の定数。
 - 競合の `store_attraction` は M1 では `baseAttraction` + 値段の指数の効果だけ（AI は M3）。
 - m3-compete の実装（上の式から変えた所）：`exp(A_k[s,d]) = exp(baseAttraction_k − distCoef[s] × km(k,d)) × exp(comp_attraction の効果)`。距離は `competitors.json` の `districtKm`、`distCoef` は `town.json` の客層。効果 `eff_comp_price_attr`（的 `comp_attraction`、原因 `comp.price_move[k]` = ln（今の値段の指数 ÷ 初めの指数）、linear、事前 −2.0・0.8、客層の倍率 `priceSens`）。`A_out` は「家で済ませる」の重み `exp(outsideAttraction) − Σ_k exp(baseAttraction_k − distCoef × km)` に置き換え、原因がみな 0 のとき（初め）の分母が M1 の `exp(A_self) + exp(outsideAttraction)` とちょうど同じになるようにした。初めの割合が隠れた係数に依らないので、競合が値段を動かすまで世界の結果は M1 と同じ（30 日×種 10 の計測で一致。`tasks/m3-compete/checks.md`）。対数は原因の側で取る（記録に無い原因は 0＝動きなし）。重みの和が `exp(outsideAttraction)` 以上の地区・客層はデータの誤り。
@@ -325,3 +325,4 @@ sold[p,b] = min(want[p,b], stock[p])
 - v0.7（2026-11-29）：競合の週の判断（§7、m3-rivals）。
 - v0.8（2026-11-29）：季節と年の行事（§3.3、m3-season）。
 - v0.9（2026-11-29）：仕入れ先の値上げ・欠品・2つ目の仕入れ先（§5、m3-supply）。
+- v0.10（2026-11-29）：客層の移り変わり（§4.1、m3-town）。

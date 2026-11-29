@@ -62,6 +62,9 @@ Causes dayCauses(const GameData& data, const WorldState& w, const Weather& weath
     causes["weather.temp"] = static_cast<double>(weather.maxTemp - 20);
     causes["cal.weekend"] = isWeekend(data.calendar, w.day) ? 1.0 : 0.0;
     causes["cal.payday"] = isPaydayEffect(data.calendar, w.day) ? 1.0 : 0.0;
+    // The town's changes up to the day (tasks/m3-town): the households each change added (or took), per segment and district.
+    for (const TownChange& change : data.townChanges)   // id order
+        if (change.day <= w.day) causes["town.homes[" + change.segment + "@" + change.district + "]"] += change.households;
     // The seasons (tasks/m3-season): each category's value of the month, and the day's yearly events.
     const Date date = dateOfDay(data.calendar, w.day);
     for (const CategoryDef& category : data.categories)   // id order
