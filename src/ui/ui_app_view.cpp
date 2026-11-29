@@ -1777,8 +1777,9 @@ private:
                     ImGui::TextDisabled("値段は1円以上で比べられます。");
                 } else {
                     const Beliefs& current = beliefs(*game_);
-                    const std::string key = whatIfProduct_ + "|" + std::to_string(now) + "|" + std::to_string(fresh) + "|"
-                                            + std::to_string(obs.days.size()) + "|" + beliefsKey(current);
+                    std::string key = whatIfProduct_ + "|" + std::to_string(now) + "|" + std::to_string(fresh) + "|"
+                                      + std::to_string(obs.days.size()) + "|" + beliefsKey(current);
+                    for (const std::string& id : store.offShelf) key += "|" + id;   // the shelf changes the answer (m1-assort)
                     if (key != whatIfKey_) {
                         whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh, store.offShelf);
                         whatIfKey_ = key;

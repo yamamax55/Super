@@ -66,6 +66,14 @@ TEST_CASE("testShelvedBoundaries") {
     CHECK(setFlyer(*g, offPlan).error == CommandError::Locked);
     REQUIRE(setFlyer(*g, FlyerPlan{{FlyerItem{"u_003", 150}}, {data.districts.front().id}}).accepted);
     CHECK(setShelved(*g, "u_003", false).error == CommandError::Locked);
+    // m1-assort re-review: this week's flyer holds its product too, and once its week is over the product may leave.
+    for (int i = 0; i < 8 && visibleStore(*g).flyerNow.startDay < 0; ++i) advance(*g, AdvanceMode::OneDay);
+    REQUIRE(visibleStore(*g).flyerNow.startDay == visibleStore(*g).day);
+    CHECK(setShelved(*g, "u_003", false).error == CommandError::Locked);
+    for (int i = 0; i < 7; ++i) advance(*g, AdvanceMode::OneDay);
+    REQUIRE(visibleStore(*g).flyerNow.startDay < 0);
+    REQUIRE(visibleStore(*g).flyerNext.startDay < 0);
+    CHECK(setShelved(*g, "u_003", false).accepted);
 
     // The causal mode: the running experiment's product cannot leave the shelf, and a product off the shelf gets no experiment.
     auto c = newGame(data, 21, GameMode::Causal);

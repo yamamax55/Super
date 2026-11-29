@@ -1,5 +1,5 @@
 // The expected units of one product in one day (docs/detail-world-model.md section 4.4): the formula of the unit explanation of
-// belief/why.cpp (expectedUnits), with every product of the category taken as on the shelf.
+// belief/why.cpp (expectedUnits), with the products of the category not in offShelf taken as on the shelf and in stock.
 #include "belief/expectation.h"
 
 #include <array>
