@@ -334,6 +334,11 @@ std::vector<std::string> collectProblems(const GameData& data) {
         }
         if (product.shelfLifeDays < 0) problems.push_back(place + ": shelfLifeDays must be 0 or more " + counted(product.shelfLifeDays));
     }
+    for (const CategoryDef& category : data.categories) {
+        if (!(category.secPerUnit >= 0.0)) {
+            problems.push_back("category " + quoted(category.id) + ": secPerUnit must be 0 or more " + counted(category.secPerUnit));
+        }
+    }
     for (const SupplierDef& supplier : data.suppliers) {
         const std::string place = "supplier " + quoted(supplier.id);
         if (supplier.minQty < 1) problems.push_back(place + ": minQty must be 1 or more " + counted(supplier.minQty));

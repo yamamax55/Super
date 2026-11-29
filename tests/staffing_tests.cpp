@@ -38,28 +38,41 @@ TEST_CASE("testStaffingRules") {
     };
     for (const auto& row : table) CHECK(minStaffNeeded(row.registers, row.hours, row.maxHours) == row.need);
 
-    // (b) The commands on a new game (8 staff, registers 2, 3 and 2 at the start).
+    // (b) The commands on a new game: 10 staff; registers 2, 3 and 2 and stocking 1, 2 and 1 at the start (3, 5 and 3 people).
+    // The two roles of a band are counted together (tasks/m1-staff-ui).
     const GameData& data = staffData();
-    REQUIRE(data.store.staffCount == 8);
+    REQUIRE(data.store.staffCount == 10);
     auto g = newGame(data, 5);
     CHECK(setRegisters(*g, 0, -1).error == CommandError::BadValue);
     CHECK(setRegisters(*g, 3, 1).error == CommandError::BadValue);
-    CHECK(setRegisters(*g, 1, 9).error == CommandError::TooLarge);   // more than the staff
-    CHECK(setRegisters(*g, 1, 8).error == CommandError::TooLarge);   // 8 in the afternoon leaves nobody for the evening's 2
-    CHECK(setRegisters(*g, 1, 6).accepted);                          // 6 + 2 people: 2 of them also take the morning
+    CHECK(setRegisters(*g, 1, 11).error == CommandError::TooLarge);  // more than the staff
+    CHECK(setRegisters(*g, 1, 6).error == CommandError::TooLarge);   // 3, 8 and 3 people need 11
+    CHECK(setRegisters(*g, 1, 5).accepted);                          // 3, 7 and 3 need exactly 10
+    CHECK(setStockers(*g, 0, -1).error == CommandError::BadValue);
+    CHECK(setStockers(*g, 2, 2).error == CommandError::TooLarge);   // the evening's 4 people would need 11
+    CHECK(setStockers(*g, 0, 0).accepted);                              // 2, 7 and 3 people
     CHECK(setBusinessHours(*g, 9 * 60 + 5, 21 * 60).error == CommandError::BadValue);   // not a step of 15 minutes
     CHECK(setBusinessHours(*g, -15, 21 * 60).error == CommandError::BadValue);
     CHECK(setBusinessHours(*g, 12 * 60 + 15, 21 * 60).error == CommandError::BadValue);
     CHECK(setBusinessHours(*g, 9 * 60, 17 * 60 - 15).error == CommandError::BadValue);
     CHECK(setBusinessHours(*g, 9 * 60, 24 * 60 + 15).error == CommandError::BadValue);
-    CHECK(setBusinessHours(*g, 0, 21 * 60).error == CommandError::TooLarge);   // 12 morning hours with 2 registers
+    CHECK(setBusinessHours(*g, 0, 21 * 60).error == CommandError::TooLarge);   // 12 morning hours with 2 people
     CHECK(setBusinessHours(*g, 12 * 60, 24 * 60).accepted);                  // the edges: no morning, the evening to midnight
     const VisibleStore shown = visibleStore(*g);
     CHECK(shown.openMinute == 12 * 60);
     CHECK(shown.closeMinute == 24 * 60);
-    CHECK(shown.registers[1] == 6);
+    CHECK(shown.registers[1] == 5);
+    CHECK(shown.stockers[0] == 0);
 
-    // (c) No register in the afternoon: nobody buys in it (0 customers, nothing sold) and its wait is the longest counted;
+    // (c) No stocking staff at all: the shelves fall behind in every category that sold, seen the next morning.
+    auto s = newGame(data, 5);
+    for (int band = 0; band < 3; ++band) REQUIRE(setStockers(*s, band, 0).accepted);
+    advance(*s, AdvanceMode::OneDay);
+    const VisibleStore behind = visibleStore(*s);
+    CHECK_FALSE(behind.shelfGaps.empty());
+    for (const auto& item : behind.shelfGaps) CHECK(item.second == 1.0);
+
+    // (d) No register in the afternoon: nobody buys in it (0 customers, nothing sold) and its wait is the longest counted;
     // the other bands sell. All three bands without a register: nothing is sold all day and every visitor waited too long.
     auto h = newGame(data, 5);
     REQUIRE(setRegisters(*h, 1, 0).accepted);

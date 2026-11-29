@@ -59,6 +59,7 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     placeOrder(*a, data.products.front().id, 60);   // an order still on its way at the save
     REQUIRE(setBusinessHours(*a, 10 * 60, 20 * 60).accepted);   // hours and registers other than the start (tasks/m1-staff)
     REQUIRE(setRegisters(*a, 2, 1).accepted);
+    REQUIRE(setStockers(*a, 1, 1).accepted);   // fewer stocking staff: the shelf gaps of the save day carry over (tasks/m1-staff-ui)
     std::string error;
     const std::string file = tempFile("resume.json");
     REQUIRE(saveGame(*a, file, error));
@@ -67,6 +68,7 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     CHECK(stateHash(*a) == stateHash(*b));
     CHECK(visibleStore(*b).openMinute == 10 * 60);
     CHECK(visibleStore(*b).registers[2] == 1);
+    CHECK(visibleStore(*b).stockers[1] == 1);
     playDays(*a, 10, 11);
     playDays(*b, 10, 11);
     CHECK(stateHash(*a) == stateHash(*b));

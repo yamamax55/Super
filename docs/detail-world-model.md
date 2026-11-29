@@ -215,6 +215,7 @@ sold[p,b] = min(want[p,b], stock[p])
 - 従業員 `{staffId, role, wage, maxHoursPerDay}` を `store.json` に。時間帯ごとに役割（レジ・品出し・惣菜）へ割り当てる。1人が同じ時間帯に2つの役割は持てない。
 - m1-staff（段A1）の実装：従業員は人数 `staffCount`・レジの時給 `wagePerHour`・`maxHoursPerDay` だけ（名前と個別の時給は持たない）。役はレジだけ（品出しは A2）。時間帯ごとのレジの人数を、1人が1日に `maxHoursPerDay` 以内で、働く時間帯は丸ごと受け持つとして組めるか（`minStaffNeeded ≤ staffCount`）で検める。人件費 = ほかの人 `laborPerHour` × 営業の時間 + `wagePerHour` × レジの人の時間。
 - 品出しの足りなさ：`need[c,b] = sold[c,b] × secPerUnit[c]`、`cap[b] = 品出しの人数 × hours[b] × 3600`。`shelf.gap[c]`（翌日の原因）= `max(0, 1 − cap/need)` をカテゴリの売れの比で配る。
+- m1-staff-ui（段A2）の実装：役はレジと品出し。時間帯の人数はレジ＋品出しで数えて `minStaffNeeded` で検める。`secPerUnit` はカテゴリごと（`products.json` の `categories`、9〜21 秒）。時間帯の足りなさ `r[b] = max(0, 1 − cap[b]/Σ_c need[c,b])` を、カテゴリの need の比で配る（`model/stocking.cpp`）。0 より大きい値だけを `WorldState::shelfGapPrev` に持ち、翌日の原因 `shelf.gap[c]` と `eff_gap_util` に渡す。人件費はレジと品出しの人の時間 × `wagePerHour`。初めは従業員 10 人、レジ 2・3・2、品出し 1・2・1。
 - 1日の勤務が `maxHoursPerDay`（既定 8）を超える割り当て、同じ時間帯に2つの役の割り当ては、命令の検査で拒む（要件 §2.5 の労働の線を、最適な手にしないために「選べない」ようにする）。
 - 営業の時間：開店は 12:00 以前、閉店は 17:00 以後、15 分刻み（午後の時間帯を固定にしているため。外は `BadValue`）。
 - カテゴリの一括の値付け（基準の値段の 50〜200%）は、そのカテゴリの全部の商品の値札を上書きする（商品ごとに直した値札も）。
