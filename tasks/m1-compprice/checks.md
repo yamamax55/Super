@@ -13,3 +13,11 @@
 
 ## 新しい試験の区分（AGENTS.md §3）
 - `testCompetitorProblems`（E：データの検査。値段の丸めの境界の表を同じケースに入れた）。読み込みと検査の集め方は `testDataValidationCollectsAll` の行。
+
+## レビュー指摘と対応（版 `98ce6ed`）
+- 独立レビュー（Sonnet、観点1〜4。保存・乱数・処理順・情報の壁に触れないので Opus は使わない）：[`reviews/claude-20261129-0943-sonnet.md`](reviews/claude-20261129-0943-sonnet.md)。前後の版と差分のハッシュは一致。
+
+| 指摘 | 頻度×深刻度＝積 | 扱い |
+|---|---|---|
+| 100 円の境目で値段が逆転する（raw 99.6 → 100 円、raw 100 → 98 円） | 2×1＝2 | バグ一覧 B22 |
+| `drawFlyer` の説明のコメントが `drawCompetitors` の上に残る | 1×1＝1 | バグ一覧 B23 |
