@@ -232,6 +232,7 @@ TEST_CASE("testSaveRejectsMismatch") {
     CHECK(stateHash(*back) == stateHash(*g));
 
     auto h = newGame(data, 6);
+    advance(*h, AdvanceMode::OneDay);   // a day on record, for the books' row below
     placeOrder(*h, data.products.front().id, data.supplier(data.products.front().supplier)->minQty);
     const std::string good = tempFile("good.json");
     REQUIRE(saveGame(*h, good, error));
@@ -245,6 +246,8 @@ TEST_CASE("testSaveRejectsMismatch") {
         // m1-staff reviews P2 (1 x 8 = 8): more registers than the staff is refused before the search over the counts.
         {"huge-registers.json", [](nlohmann::json& j) { j["world"]["registers"] = {1000000000, 0, 1000000000}; }},
         {"odd-hours.json", [](nlohmann::json& j) { j["world"]["openMinute"] = 545; }},
+        // tasks/m1-books: the parts of a day's costs must add up to its costs.
+        {"cost-parts.json", [](nlohmann::json& j) { j["obs"]["days"][0][13] = j["obs"]["days"][0][13].get<long long>() + 1; }},
     };
     for (const Bad& b : bad) {
         const std::string f = rewrittenSave(good, b.edit, b.name);
