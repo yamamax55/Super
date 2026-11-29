@@ -55,11 +55,16 @@ TEST_CASE("testAdvanceSameSeedSameHash") {
 TEST_CASE("testSaveResumeSameAsContinuous") {
     const GameData& data = realData();
     auto a = newGame(data, 11);
-    playDays(*a, 20, 11);
+    playDays(*a, 19, 11);
+    // A day without stocking staff in the morning leaves shelf gaps, which the save carries to the next morning
+    // (tasks/m1-staff-ui; save review P1: the gaps must not be empty at the save).
+    REQUIRE(setStockers(*a, 0, 0).accepted);
+    playDays(*a, 1, 11);
+    REQUIRE_FALSE(visibleStore(*a).shelfGaps.empty());
     placeOrder(*a, data.products.front().id, 60);   // an order still on its way at the save
     REQUIRE(setBusinessHours(*a, 10 * 60, 20 * 60).accepted);   // hours and registers other than the start (tasks/m1-staff)
     REQUIRE(setRegisters(*a, 2, 1).accepted);
-    REQUIRE(setStockers(*a, 1, 1).accepted);   // fewer stocking staff: the shelf gaps of the save day carry over (tasks/m1-staff-ui)
+    REQUIRE(setStockers(*a, 1, 1).accepted);
     std::string error;
     const std::string file = tempFile("resume.json");
     REQUIRE(saveGame(*a, file, error));
