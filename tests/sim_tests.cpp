@@ -56,7 +56,9 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     const GameData& data = realData();
     auto a = newGame(data, 11);
     REQUIRE(setMarkdown(*a, "vegetable", 30).accepted);   // a markdown kept over the save (tasks/m1-markdown)
-    playDays(*a, 19, 11);
+    REQUIRE(setFlyer(*a, FlyerPlan{{FlyerItem{data.products.back().id, data.products.back().basePrice}},
+                                   {data.districts.back().id}}).accepted);   // paid on day 4 (m1-books save review P1)
+    playDays(*a, 30, 11);   // past day 29, the last day of April: its rent is on record
     // A day without stocking staff in the morning leaves shelf gaps, which the save carries to the next morning
     // (tasks/m1-staff-ui; save review P1: the gaps must not be empty at the save).
     REQUIRE(setStockers(*a, 0, 0).accepted);
@@ -72,6 +74,14 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     bool markedDown = false;
     for (const ProductDay& row : observations(*a).products) markedDown = markedDown || row.markdownSold > 0;
     REQUIRE(markedDown);
+    // The parts of the costs on record at the save are not all 0 (m1-books save review P1: zeros would not test their order).
+    bool rentOnRecord = false, flyerOnRecord = false;
+    for (const DaySummary& day : observations(*a).days) {
+        rentOnRecord = rentOnRecord || day.rent > 0;
+        flyerOnRecord = flyerOnRecord || day.flyer > 0;
+    }
+    REQUIRE(rentOnRecord);
+    REQUIRE(flyerOnRecord);
     std::string error;
     const std::string file = tempFile("resume.json");
     REQUIRE(saveGame(*a, file, error));
@@ -232,6 +242,7 @@ TEST_CASE("testSaveRejectsMismatch") {
     CHECK(stateHash(*back) == stateHash(*g));
 
     auto h = newGame(data, 6);
+    advance(*h, AdvanceMode::OneDay);   // a day on record, for the books' row below
     placeOrder(*h, data.products.front().id, data.supplier(data.products.front().supplier)->minQty);
     const std::string good = tempFile("good.json");
     REQUIRE(saveGame(*h, good, error));
@@ -245,6 +256,10 @@ TEST_CASE("testSaveRejectsMismatch") {
         // m1-staff reviews P2 (1 x 8 = 8): more registers than the staff is refused before the search over the counts.
         {"huge-registers.json", [](nlohmann::json& j) { j["world"]["registers"] = {1000000000, 0, 1000000000}; }},
         {"odd-hours.json", [](nlohmann::json& j) { j["world"]["openMinute"] = 545; }},
+        // tasks/m1-books: the parts of a day's costs must add up to its costs.
+        {"cost-parts.json", [](nlohmann::json& j) { j["obs"]["days"][0][13] = j["obs"]["days"][0][13].get<long long>() + 1; }},
+        // m1-books save review P1 (1 x 8 = 8): a row cut short is refused, not read past its end.
+        {"short-row.json", [](nlohmann::json& j) { auto& row = j["obs"]["days"][0]; row.erase(row.begin() + 13, row.end()); }},
     };
     for (const Bad& b : bad) {
         const std::string f = rewrittenSave(good, b.edit, b.name);

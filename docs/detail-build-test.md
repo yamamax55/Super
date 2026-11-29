@@ -134,7 +134,7 @@ assets-src/                 products.csv competitors.csv
 | `world/` | `core/`・`ontology/`・`model/`・`world/` | `belief/`・`ui/`・`platform/` | 案・UD-21 |
 | `observe/` | `core/`・`ontology/`・`model/`・`world/`・`observe/` | `belief/`・`ui/`・`platform/` | 案・UD-21 |
 | `belief/` | `core/`・`ontology/`・`model/`・`observe/`・`belief/` | **`world/`**・`platform/` | 依頼・AGENTS.md §1 |
-| `books/` | `core/` | （未決） | UD-24 |
+| `books/` | `core/`・`observe/`（`obs_log.h` だけ） | `world/`・`sim/`・`belief/`・`ui/`・`platform/` | UD-24（m1-books で決めた） |
 | `ui/` | `core/`・`ontology/`・`observe/`・`belief/`・`books/` | **`world/`** | 依頼・AGENTS.md §1 |
 | `platform/` | すべて（`world/` を含む） | なし | AGENTS.md §1（include を禁じているのは `belief/`・`ui/` だけ） |
 | `headless/` | すべて（`world/` を含む） | なし | 案・UD-05 |
@@ -142,6 +142,7 @@ assets-src/                 products.csv competitors.csv
 
 - `model/` のほかの禁止（`observe/`・`books/`・`platform/` を include しない）は案（UD-21）。式だけの層なので、上の層を include する理由は無いはずである。
 - `world/` が `observe/` を include するか、`books/` が `world/`・`observe/` のどちら側に付くかは、B02.3（閉店の処理の順）と B07・B09 の詳細設計で決まる（UD-24）。決まるまで `check_layers.py` はこの2つを見ない。
+- UD-24 の `books/` の分は m1-books で決めた：帳簿は観測の記録（`ObsLog`）だけから作るので、`books/` は `observe/` の側に付き、`observe/obs_log.h` を読む。真の世界（`world/`）は `books/` を読まない（読むと間接に `observe/` を読むことになる）。`check_layers.py` にこの規則を足すのはバグ一覧 B12。
 - `platform/` と `headless/` は include してはいけない層が無いが、B01.1 は「`TrueWorld` を受け取る関数は `world/` と `observe/` の作りの関数だけ」と決めている。include の向きと、真の世界を外から進める方法とは別の問題なので、後者は UD-28 に置く。
 - 一覧（`ui_<id>_model.*`）は ImGui を呼ばない。窓（`<id>_view.cpp`）だけが `vendor/imgui` を include する。売り場図の `<id>_view.cpp` は DirectXTK の SpriteBatch も include する（B12.2）。g4exlike でも `ui_desk_model.cpp` などは試験のビルドに入り（`tests/run.ps1:496-518`）、そこに imgui の .cpp は無い。
 - include の向きは構造だけを見る。隠れた係数・隠れた原因の**値**が漏れないことは、試験 E（隠れた係数を変えても、観測が同じなら `belief/` の出力が変わらないこと、AGENTS.md §3）で確かめる。

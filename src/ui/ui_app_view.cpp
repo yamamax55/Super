@@ -213,6 +213,7 @@ public:
                 open_[indexOf(Window::Books)] = true;
                 open_[indexOf(Window::Why)] = true;
                 whyProduct_ = topSeller();
+                booksMonthFirst_ = true;   // the month of April is closed on day 30: its profit and loss
                 return true;
             }
             error = "scene game-month: the game could not be made";
@@ -337,6 +338,8 @@ public:
             const int lastDay = obs.days.empty() ? 0 : obs.days.back().day;
             if (!whyModel(data_, beliefs(*game_), obs, lastDay, std::string()).customers.available)
                 problems.push_back("game-month: the customers' change cannot be explained");
+            const LedgerTable month = monthTable(data_, obs);
+            if (month.columns.empty() || month.columns.front() != "4月") problems.push_back("game-month: April is not closed");
         }
         return problems;
     }
@@ -1263,6 +1266,26 @@ private:
             const float rowHeight = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.0f;
             const float tableHeight = static_cast<float>(model.totalDays + 2) * rowHeight + 4.0f;
             const float plotHeight = (std::max)(60.0f, avail.y - tableHeight - ImGui::GetTextLineHeightWithSpacing());
+            if (!ImGui::BeginTabBar("booksTabs")) {
+                ImGui::End();
+                return;
+            }
+            // The scene game-month opens the monthly profit and loss once (tasks/m1-books).
+            const ImGuiTabItemFlags monthFlags = booksMonthFirst_ ? ImGuiTabItemFlags_SetSelected : 0;
+            booksMonthFirst_ = false;
+            if (ImGui::BeginTabItem("週報")) {
+                drawLedger(weekTable(obs), "week");
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("月の損益", nullptr, monthFlags)) {
+                drawLedger(monthTable(data_, obs), "month");
+                ImGui::EndTabItem();
+            }
+            if (!ImGui::BeginTabItem("日報")) {
+                ImGui::EndTabBar();
+                ImGui::End();
+                return;
+            }
             ImGui::TextDisabled("日ごとの売上・粗利・資金（円）");
             if (model.days.empty()) {
                 ImGui::TextDisabled("まだ日報はありません");
@@ -1303,8 +1326,39 @@ private:
                     ImGui::EndTable();
                 }
             }
+            ImGui::EndTabItem();
+            ImGui::EndTabBar();
         }
         ImGui::End();
+    }
+
+    // A table of the weekly report or the monthly profit and loss: the item, then a column per period.
+    void drawLedger(const LedgerTable& table, const char* id) const {
+        if (table.columns.empty()) {
+            ImGui::TextDisabled("%s", table.empty.c_str());
+            return;
+        }
+        const float em = ImGui::GetFontSize();
+        const int columns = static_cast<int>(table.columns.size()) + 1;
+        if (!ImGui::BeginTable(id, columns, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY)) return;
+        ImGui::TableSetupScrollFreeze(1, 1);
+        ImGui::TableSetupColumn("科目", ImGuiTableColumnFlags_WidthFixed, em * 5.0f);
+        for (const std::string& column : table.columns) ImGui::TableSetupColumn(column.c_str(), ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableHeadersRow();
+        for (const LedgerRow& row : table.rows) {
+            ImGui::TableNextRow(row.total ? ImGuiTableRowFlags_Headers : 0);
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(row.label.c_str());
+            for (long long value : row.cells) {
+                ImGui::TableNextColumn();
+                const bool loss = row.yen && value < 0;
+                if (loss) ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Red));
+                if (row.yen) ImGui::TextUnformatted(yenText(static_cast<Yen>(value)).c_str());
+                else ImGui::Text("%lld", value);
+                if (loss) ImGui::PopStyleColor();
+            }
+        }
+        ImGui::EndTable();
     }
 
     static float widest(const WhyTable& table, float scale) {
@@ -1670,6 +1724,7 @@ private:
     WhatIfResult whatIfResult_;
     bool sceneInquired_ = false;           // the scene causal-day1: 「聞き込み」 was accepted
     bool sceneFlyerSent_ = false;          // the scene flyer-week: the flyer was accepted
+    bool booksMonthFirst_ = false;         // the books window opens on the monthly profit and loss once (the scene game-month)
 };
 
 }  // namespace

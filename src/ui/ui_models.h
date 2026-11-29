@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include "belief/whatif.h"
+#include "books/ledger.h"
 #include "sim/public.h"
 
 namespace sm {
@@ -95,6 +96,15 @@ struct BooksModel {
     Yen revenue7 = 0, grossMargin7 = 0, waste7 = 0;   // the totals of the latest totalDays days (cash is a balance: not added)
 };
 BooksModel booksModel(const ObsLog& obs);
+
+// The weekly report and the monthly profit and loss of the books window (tasks/m1-books): a column per period, a row per item.
+// The numbers come from books/ledger; this only lays them out. yen rows hold yen, the others counts.
+struct LedgerRow { std::string label; bool yen = true; bool total = false; std::vector<long long> cells; };
+struct LedgerTable { std::vector<std::string> columns; std::vector<LedgerRow> rows; std::string empty; };
+// The latest 7 days on record against the 7 before them (the earlier column is left out without a day).
+LedgerTable weekTable(const ObsLog& obs);
+// A column per calendar month on record: 「4月」 when closed, 「5月（これまで）」 when not.
+LedgerTable monthTable(const GameData& data, const ObsLog& obs);
 
 // The why window: the change of a value from the previous day, split into rows (belief/why makes the split).
 struct WhyRow {

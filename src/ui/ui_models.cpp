@@ -414,4 +414,53 @@ std::string flyerLine(const GameData& data, const Flyer& flyer) {
     return text;
 }
 
+namespace {
+// The rows of a ledger table from totals, one column per entry.
+LedgerTable ledgerTable(const std::vector<std::string>& columns, const std::vector<LedgerTotals>& totals) {
+    LedgerTable table;
+    table.columns = columns;
+    const auto row = [&](const char* label, bool yen, bool total, auto value) {
+        LedgerRow r{label, yen, total, {}};
+        for (const LedgerTotals& t : totals) r.cells.push_back(static_cast<long long>(value(t)));
+        table.rows.push_back(std::move(r));
+    };
+    row("日数", false, false, [](const LedgerTotals& t) { return t.days; });
+    row("客数", false, false, [](const LedgerTotals& t) { return t.customers; });
+    row("売上", true, false, [](const LedgerTotals& t) { return t.revenue; });
+    row("原価", true, false, [](const LedgerTotals& t) { return t.costOfGoods(); });
+    row("粗利", true, true, [](const LedgerTotals& t) { return t.grossMargin; });
+    row("廃棄", true, false, [](const LedgerTotals& t) { return t.waste; });
+    row("人件費", true, false, [](const LedgerTotals& t) { return t.labor; });
+    row("光熱費", true, false, [](const LedgerTotals& t) { return t.utilities; });
+    row("家賃", true, false, [](const LedgerTotals& t) { return t.rent; });
+    row("チラシ", true, false, [](const LedgerTotals& t) { return t.flyer; });
+    row("営業の利益", true, true, [](const LedgerTotals& t) { return t.operatingProfit(); });
+    return table;
+}
+}  // namespace
+
+LedgerTable weekTable(const ObsLog& obs) {
+    if (obs.days.empty()) return LedgerTable{{}, {}, "まだ週報はありません"};
+    const WeekLedger week = weekLedger(obs);
+    std::vector<std::string> columns{"直近7日"};
+    std::vector<LedgerTotals> totals{week.latest};
+    if (week.before.days > 0) {
+        columns.push_back("その前の7日");
+        totals.push_back(week.before);
+    }
+    return ledgerTable(columns, totals);
+}
+
+LedgerTable monthTable(const GameData& data, const ObsLog& obs) {
+    const std::vector<MonthLedger> months = monthLedgers(data.calendar, obs);
+    if (months.empty()) return LedgerTable{{}, {}, "まだ月の損益はありません"};
+    std::vector<std::string> columns;
+    std::vector<LedgerTotals> totals;
+    for (const MonthLedger& m : months) {
+        columns.push_back(std::to_string(m.month) + (m.complete ? "月" : "月（これまで）"));
+        totals.push_back(m.totals);
+    }
+    return ledgerTable(columns, totals);
+}
+
 }  // namespace sm
