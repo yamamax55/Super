@@ -299,6 +299,15 @@ void readScenarios(const json& doc, GameData& data) {
     scenario.goalGrossMargin = getInteger(goals, "grossMargin", goalsPlace);
     scenario.goalCustomersPerDay = getNumber(goals, "customersPerDay", goalsPlace);
     scenario.goalWasteRatePct = getNumber(goals, "wasteRatePct", goalsPlace);
+    if (const json* steps = opt(row, "guidance")) {
+        if (!steps->is_array()) fail(fieldAt(place, "guidance") + " is not an array");
+        for (std::size_t i = 0; i < steps->size(); ++i) {
+            const json& step = steps->at(i);
+            const std::string stepPlace = itemAt(fieldAt(place, "guidance"), i);
+            scenario.guidance.push_back(GuideStep{getText(step, "title", stepPlace), getText(step, "body", stepPlace),
+                                                  getText(step, "open", stepPlace), getText(step, "doneWhen", stepPlace)});
+        }
+    }
     data.scenario = scenario;
 }
 
@@ -401,6 +410,13 @@ std::vector<std::string> collectProblems(const GameData& data) {
     if (scenario.months < 1 || scenario.targetCash < 0 || scenario.goalGrossMargin < 0 || !(scenario.goalCustomersPerDay >= 0.0)
         || !(scenario.goalWasteRatePct >= 0.0)) {
         problems.push_back("scenario " + quoted(scenario.id) + ": months must be 1 or more and the goals 0 or more");
+    }
+    constexpr const char* const kOpens[] = {"", "orders", "products", "staff"};
+    constexpr const char* const kDoneWhen[] = {"none", "order", "price", "staffing", "advance"};
+    for (const GuideStep& step : scenario.guidance) {
+        if (!oneOf(kOpens, step.open) || !oneOf(kDoneWhen, step.doneWhen)) {
+            problems.push_back("scenario " + quoted(scenario.id) + ": guidance " + quoted(step.title) + " has an unknown open or doneWhen");
+        }
     }
     checkIds("segments", data.segments, problems);
     for (const SegmentDef& segment : data.segments) {

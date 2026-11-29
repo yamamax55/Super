@@ -1,6 +1,47 @@
 {
   "scenarios": [
-    {"id": "free_year", "label": "自由な経営（1年）", "months": 12, "targetCash": 12000000,
-     "goals": {"grossMargin": 6500000, "customersPerDay": 800, "wasteRatePct": 1.0}}
+    {
+      "id": "free_year",
+      "label": "自由な経営（1年）",
+      "months": 12,
+      "targetCash": 12000000,
+      "goals": {
+        "grossMargin": 6500000,
+        "customersPerDay": 800,
+        "wasteRatePct": 1.0
+      },
+      "guidance": [
+        {
+          "title": "今日の知らせを見る",
+          "body": "朝の机の下に、昨日の結果や届いた荷の知らせが並びます。読んだら「見た」を押します。",
+          "open": "",
+          "doneWhen": "none"
+        },
+        {
+          "title": "発注を決める",
+          "body": "発注の窓で、売れ行きと在庫を見て足りない品を発注します。迷ったら「おまかせ発注」でもかまいません。",
+          "open": "orders",
+          "doneWhen": "order"
+        },
+        {
+          "title": "値札を決める",
+          "body": "商品と値札の窓で、売りたい品の値段を決めます。今日はこのままでもかまいません。",
+          "open": "products",
+          "doneWhen": "price"
+        },
+        {
+          "title": "人の配置を決める",
+          "body": "人の配置の窓で、営業の時間と、時間帯ごとのレジと品出しの人数を決めます。",
+          "open": "staff",
+          "doneWhen": "staffing"
+        },
+        {
+          "title": "1日進める",
+          "body": "決めたら「1日進める」を押します。夜に1日の結果が知らせに出ます。",
+          "open": "",
+          "doneWhen": "advance"
+        }
+      ]
+    }
   ]
 }

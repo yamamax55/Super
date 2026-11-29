@@ -316,6 +316,7 @@ public:
         for (size_t w = 0; w < static_cast<size_t>(kWindowCount); ++w)
             if (open_[w] && !drawn_[w]) problems.push_back(scene + ": the window was not drawn: " + kTitles[w]);
         if ((desk || causalDay) && visibleStore(*game_).day != 0) problems.push_back(scene + ": the day is not the first one");
+        if (desk && (!guide(*game_).visible || guide(*game_).cards.size() != 5u)) problems.push_back("desk-day1: the five guidance cards are not seen");
         if ((causalDay || result) && gameMode(*game_) != GameMode::Causal)
             problems.push_back(scene + ": the game is not in the causal mode");
         if (causalDay && !sceneInquired_) problems.push_back("causal-day1: the inquiry was refused");
@@ -806,6 +807,7 @@ private:
                 if (causal && ImGui::Button("聞き込み", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) inquireNow();
             }
             show(deskMessage_, deskError_);
+            drawGuide();
 
             ImGui::Separator();
             ImGui::TextUnformatted("今日の知らせ");
@@ -1036,6 +1038,45 @@ private:
             show(flyerMessage_, flyerError_);
         }
         ImGui::End();
+    }
+
+    // The first morning's cards (detail-ui.md U5, tasks/m1-guide): the first card not done is lit and shows its text; the done
+    // ones are dimmed. 「開く」 opens the card's window, the other button marks it done; nothing has to be done in order.
+    void drawGuide() {
+        const GuideView view = guide(*game_);
+        if (!view.visible) return;
+        ImGui::Separator();
+        ImGui::TextUnformatted("今日の手順");
+        bool lit = false;
+        for (std::size_t i = 0; i < view.cards.size(); ++i) {
+            const GuideCard& card = view.cards[i];
+            const bool current = !card.done && !lit;
+            lit = lit || current;
+            ImGui::PushID(static_cast<int>(i));
+            ImGui::PushStyleColor(ImGuiCol_Text, uiTone(card.done ? UiTone::Muted : current ? UiTone::Gold : UiTone::Text));
+            ImGui::Text("%d. %s%s", static_cast<int>(i) + 1, card.title.c_str(), card.done ? "（済み）" : "");
+            ImGui::PopStyleColor();
+            if (current) {
+                ImGui::TextWrapped("%s", card.body.c_str());
+                if (!card.open.empty() && ImGui::SmallButton("開く")) openGuideWindow(card.open);
+                if (!card.open.empty()) ImGui::SameLine();
+                if (ImGui::SmallButton(card.open.empty() ? "見た" : "今日はこのままでよい")) acknowledgeGuide(*game_, static_cast<int>(i));
+            }
+            ImGui::PopID();
+        }
+        if (ImGui::SmallButton("導きを閉じる")) closeGuide(*game_);
+    }
+
+    void openGuideWindow(const std::string& name) {
+        if (name == "orders") {
+            open_[indexOf(Window::Orders)] = true;
+            open_[indexOf(Window::Flyer)] = false;   // the two share a place
+        } else if (name == "products") {
+            open_[indexOf(Window::Products)] = true;
+        } else if (name == "staff") {
+            open_[indexOf(Window::Staff)] = true;
+            open_[indexOf(Window::Books)] = false;   // the two share a place
+        }
     }
 
     // 商品と値札 (detail-ui.md U2.3): the category picker, and the products: each with the price tag and the box to decide a

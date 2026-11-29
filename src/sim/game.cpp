@@ -21,7 +21,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 8;   // docs/versions.md (8: the parts of a day's costs on record, tasks/m1-books)
+constexpr int kSaveVersion = 9;   // docs/versions.md (9: the first morning's guidance, tasks/m1-guide)
 
 class Game {
 public:
@@ -39,6 +39,9 @@ public:
     int inquiredDay = -1;
     std::vector<ExperimentPlan> experiments;
     std::vector<Evidence> adopted;
+    // tasks/m1-guide: the first morning's cards done, and whether the player closed them (saved: docs/detail-ui.md U-09)
+    std::vector<bool> guideDone;
+    bool guideClosed = false;
 };
 
 namespace {
@@ -192,6 +195,8 @@ json saveBody(const Game& g) {
     json adopted = json::array();
     for (const auto& a : g.adopted) adopted.push_back({a.id, a.effectId, a.b, a.se});
     j["adopted"] = adopted;
+    j["guide"] = g.guideDone;
+    j["guideClosed"] = g.guideClosed;
     return j;
 }
 
@@ -204,6 +209,13 @@ std::string hex16(std::uint64_t v) {
 }
 
 CommandReceipt refuse(CommandError e) { return CommandReceipt{false, e}; }
+
+// Marks the guidance cards done by a command of this kind that went through.
+void markGuide(Game& g, const char* kind) {
+    const std::vector<GuideStep>& steps = g.data.scenario.guidance;
+    for (std::size_t i = 0; i < steps.size() && i < g.guideDone.size(); ++i)
+        if (steps[i].doneWhen == kind) g.guideDone[i] = true;
+}
 
 
 // The business hours the commands accept (docs/detail-world-model.md section 5.2).
@@ -234,6 +246,7 @@ CommandReceipt setRole(Game& g, bool registersRole, int band, int count) {
     if (count > g.data.store.staffCount || !staffable(g.data, g.world, registers, stockers)) return refuse(CommandError::TooLarge);
     g.world.registers = registers;
     g.world.stockers = stockers;
+    markGuide(g, "staffing");   // the first morning's guidance (tasks/m1-guide)
     return CommandReceipt{true, CommandError::None};
 }
 
@@ -255,6 +268,7 @@ GamePtr newGame(const GameData& data, std::uint64_t seed, GameMode mode) {
         g->world.stockers[band] = data.store.startStockers[band];
     }
     initialStock(*g);
+    g->guideDone.assign(data.scenario.guidance.size(), false);
     g->mode = mode;
     if (mode == GameMode::Causal) {
         std::vector<std::string> problems;
@@ -314,6 +328,7 @@ CommandReceipt setPrice(Game& g, const std::string& productId, Yen price) {
     const double ratio = static_cast<double>(price) / static_cast<double>(p->basePrice);
     if (price < 1 || ratio < g.data.store.minPriceRatio || ratio > g.data.store.maxPriceRatio) return refuse(CommandError::BadValue);
     g.world.prices[productId] = price;
+    markGuide(g, "price");   // the first morning's guidance (tasks/m1-guide)
     return CommandReceipt{true, CommandError::None};
 }
 
@@ -338,6 +353,7 @@ CommandReceipt placeOrder(Game& g, const std::string& productId, int qty) {
     o.arriveDay = g.world.day + s->leadDays;
     g.world.orders.push_back(o);
     if (s->leadDays == 0) receiveOrders(g.data, g.world);   // made in the store: on the shelf for today's business
+    markGuide(g, "order");   // the first morning's guidance (tasks/m1-guide)
     return CommandReceipt{true, CommandError::None};
 }
 
@@ -351,6 +367,7 @@ CommandReceipt setBusinessHours(Game& g, int openMinute, int closeMinute) {
     if (!staffable(g.data, trial, g.world.registers, g.world.stockers)) return refuse(CommandError::TooLarge);
     g.world.openMinute = openMinute;
     g.world.closeMinute = closeMinute;
+    markGuide(g, "staffing");   // the first morning's guidance (tasks/m1-guide)
     return CommandReceipt{true, CommandError::None};
 }
 
@@ -391,6 +408,28 @@ MonthSoFar monthSoFar(const Game& g) {
         if (m.year == today.year && m.month == today.month) now.totals = m.totals;
     now.check = checkGoals(monthGoals(g.data), now.totals);
     return now;
+}
+
+GuideView guide(const Game& g) {
+    GuideView view;
+    const std::vector<GuideStep>& steps = g.data.scenario.guidance;
+    view.visible = g.world.day == 0 && !g.world.gameOver && !g.guideClosed && !steps.empty();
+    for (std::size_t i = 0; i < steps.size(); ++i)
+        view.cards.push_back(GuideCard{steps[i].title, steps[i].body, steps[i].open, i < g.guideDone.size() && g.guideDone[i]});
+    return view;
+}
+
+CommandReceipt acknowledgeGuide(Game& g, int step) {
+    if (!guide(g).visible) return refuse(CommandError::Locked);
+    if (step < 0 || step >= static_cast<int>(g.guideDone.size())) return refuse(CommandError::BadValue);
+    g.guideDone[static_cast<std::size_t>(step)] = true;
+    return CommandReceipt{true, CommandError::None};
+}
+
+CommandReceipt closeGuide(Game& g) {
+    if (!guide(g).visible) return refuse(CommandError::Locked);
+    g.guideClosed = true;
+    return CommandReceipt{true, CommandError::None};
 }
 
 int nextFlyerStart(const Game& g) { return g.world.day + 7 - weekdayOfDay(g.data.calendar, g.world.day); }
@@ -453,6 +492,7 @@ int advance(Game& g, AdvanceMode mode) {
         raiseNotices(g, r);
         closeMonth(g, r);
         ++days;
+        markGuide(g, "advance");
         if (g.world.gameOver) break;
         beginDay(g);
         if (mode == AdvanceMode::OneDay) break;
@@ -574,6 +614,9 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
             if (!data.product(plan.productId) || !validatePlan(plan).empty()) { error = "保存の実験が正しくありません"; return nullptr; }
             g->experiments.push_back(plan);
         }
+        g->guideDone = j.at("guide").get<std::vector<bool>>();
+        g->guideClosed = j.at("guideClosed");
+        if (g->guideDone.size() != data.scenario.guidance.size()) { error = "保存の導きが正しくありません"; return nullptr; }
         for (const auto& a : j.at("adopted")) g->adopted.push_back(Evidence{a.at(0), a.at(1), a.at(2), a.at(3)});
         if (g->mode == GameMode::Causal) {
             std::vector<std::string> problems;

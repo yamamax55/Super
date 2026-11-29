@@ -72,8 +72,14 @@ int minStaffNeeded(const std::array<int, 3>& registers, const std::array<double,
 
 // The scenario (docs/requirements.md F17, tasks/m1-goals): its deadline in months, the cash to reach by then, and the
 // monthly goals (gross margin at least, customers a day at least, waste as a percent of revenue at most).
+// One card of the first morning's guidance (docs/detail-ui.md U5, tasks/m1-guide): open names a window ("" none, "orders",
+// "products", "staff"); doneWhen is the kind of command that marks it done ("none": only its own button, "order", "price",
+// "staffing", "advance").
+struct GuideStep { std::string title, body, open, doneWhen; };
+
 struct ScenarioDef {
     std::string id, label;
+    std::vector<GuideStep> guidance;
     int months = 12;
     Yen targetCash = 0;
     Yen goalGrossMargin = 0;
