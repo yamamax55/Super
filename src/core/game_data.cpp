@@ -256,10 +256,29 @@ void readTown(const json& doc, GameData& data) {
         district.households = asNumbers(field(row, "households", place), fieldAt(place, "households"));
         districts.push_back(std::move(district));
     }
+    // The town's changes over the year (tasks/m3-town), optional.
+    std::vector<TownChange> changes;
+    if (const json* rows = opt(doc, "changes")) {
+        if (!rows->is_array()) fail("town.json: changes is not an array");
+        for (std::size_t i = 0; i < rows->size(); ++i) {
+            const json& row = rows->at(i);
+            const std::string place = itemAt("changes", i);
+            TownChange change;
+            change.id = getText(row, "id", place);
+            change.label = getText(row, "label", place);
+            change.district = getText(row, "district", place);
+            change.segment = getText(row, "segment", place);
+            change.day = static_cast<int>(getInteger(row, "day", place));
+            change.households = getNumber(row, "households", place);
+            changes.push_back(std::move(change));
+        }
+    }
     sortById(segments);
     sortById(districts);
+    sortById(changes);
     data.segments = std::move(segments);
     data.districts = std::move(districts);
+    data.townChanges = std::move(changes);
 }
 
 void readEffects(const json& doc, GameData& data) {
@@ -533,6 +552,24 @@ std::vector<std::string> collectProblems(const GameData& data) {
         }
     }
     checkIds("districts", data.districts, problems);
+    // The town's changes (tasks/m3-town): a known district and segment, a day 0 or later, a label, and never fewer than 0
+    // households once every change of the pair is in.
+    checkIds("town changes", data.townChanges, problems);
+    std::map<std::string, double> households;   // "segment@district" -> households after every change
+    for (const DistrictDef& district : data.districts)
+        for (const auto& [segment, homes] : district.households) households[segment + "@" + district.id] = homes;
+    for (const TownChange& change : data.townChanges) {
+        const std::string place = "town change " + quoted(change.id);
+        bool knownDistrict = false, knownSegment = false;
+        for (const DistrictDef& d : data.districts) knownDistrict = knownDistrict || d.id == change.district;
+        for (const SegmentDef& s : data.segments) knownSegment = knownSegment || s.id == change.segment;
+        if (!knownDistrict || !knownSegment) problems.push_back(place + ": unknown district or segment");
+        if (change.day < 0) problems.push_back(place + ": day must be 0 or more " + counted(change.day));
+        if (change.label.empty()) problems.push_back(place + ": the label is empty");
+        households[change.segment + "@" + change.district] += change.households;
+    }
+    for (const auto& [pair, homes] : households)
+        if (homes < 0.0) problems.push_back("town changes: the households of " + pair + " fall below 0 " + counted(homes));
     for (const DistrictDef& district : data.districts) {
         for (const auto& [segment, households] : district.households) {
             if (!(households >= 0.0)) {

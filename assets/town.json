@@ -12,5 +12,11 @@
     {"id": "east", "label": "住宅街東", "households": {"dual_income": 850, "family_kids": 900, "senior_couple": 500, "senior_single": 250, "student": 100, "young_single": 200}},
     {"id": "north", "label": "郊外北", "households": {"dual_income": 900, "family_kids": 900, "senior_couple": 600, "senior_single": 350, "student": 100, "young_single": 300}},
     {"id": "station", "label": "駅前", "households": {"dual_income": 400, "family_kids": 150, "senior_couple": 200, "senior_single": 600, "student": 800, "young_single": 900}}
+  ],
+  "changes": [
+    {"id": "town_danchi_aging_couple", "label": "団地で高齢化が進みました", "district": "danchi", "segment": "senior_couple", "day": 240, "households": -100},
+    {"id": "town_danchi_aging_single", "label": "団地で高齢化が進みました", "district": "danchi", "segment": "senior_single", "day": 240, "households": 150},
+    {"id": "town_east_family", "label": "住宅街東に分譲の住宅ができました", "district": "east", "segment": "family_kids", "day": 180, "households": 200},
+    {"id": "town_station_mansion", "label": "駅前にマンションが完成しました", "district": "station", "segment": "young_single", "day": 90, "households": 300}
   ]
 }

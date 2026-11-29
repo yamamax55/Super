@@ -111,6 +111,19 @@ void rivalNotices(Game& g, const std::map<std::string, RivalState>& before) {
     }
 }
 
+// The morning's news of the town (tasks/m3-town): a change of the day, with the segment and the households it moves.
+void townNotices(Game& g) {
+    for (const TownChange& change : g.data.townChanges) {   // id order
+        if (change.day != g.world.day) continue;
+        std::string segment = change.segment, district = change.district;
+        for (const SegmentDef& s : g.data.segments) if (s.id == change.segment) segment = s.label;
+        for (const DistrictDef& d : g.data.districts) if (d.id == change.district) district = d.label;
+        const long long homes = std::llround(change.households);
+        g.notices.push_back(Notice{g.world.day, change.label + "（" + district + "の" + segment + " " + (homes >= 0 ? "+" : "")
+                                                    + std::to_string(homes) + " 世帯）。", true});
+    }
+}
+
 // The morning's news of the suppliers (tasks/m3-supply): an event that starts today, and one that ended yesterday.
 void supplyNotices(Game& g) {
     const int day = g.world.day;
@@ -631,6 +644,7 @@ int advance(Game& g, AdvanceMode mode) {
         rivalNotices(g, rivalsBefore);
         seasonNotices(g);
         supplyNotices(g);
+        townNotices(g);
         if (mode == AdvanceMode::OneDay) break;
         if (mode == AdvanceMode::ToWeekEnd && weekdayOfDay(g.data.calendar, g.world.day) == 0) break;   // the Monday morning
         bool stop = false;

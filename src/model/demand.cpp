@@ -43,7 +43,9 @@ double expectedVisits(const GameData& data, const Coefs& coefs, const Causes& ca
                       const std::string& district, int band) {
     const auto dayHours = causes.find(hoursCause(band));
     const double hours = dayHours != causes.end() ? dayHours->second : bandHours(data.store, band);
-    const double homes = households(data, district, segment);
+    // The town's changes up to the day (tasks/m3-town): the cause town.homes[segment@district], added to the households.
+    const auto change = causes.find("town.homes[" + segment + "@" + district + "]");
+    const double homes = std::max(0.0, households(data, district, segment) + (change != causes.end() ? change->second : 0.0));
     // No band, no hours or no households: no visitors (docs/detail-world-model.md section 4.7).
     if (band < 0 || band > 2 || hours <= 0.0 || homes <= 0.0) return 0.0;
     const SegmentDef* seg = findSegment(data, segment);
