@@ -10,3 +10,12 @@
 
 ## 新しい試験の区分（AGENTS.md §3）
 - `testCompetitorShare`（R：取り合いの境界）。データの検査（E）は `testDataValidationCollectsAll` の行。
+
+## レビュー指摘と対応（版 `62bb6c6`）：[`reviews/claude-20261129-1000-sonnet.md`](reviews/claude-20261129-1000-sonnet.md)
+- 保存・乱数・処理順の読み書きに触れないので、Opus のレビューは使わず、独立レビューの観点3に情報の壁と決定性を含めた。
+
+| 指摘 | 頻度×深刻度＝積 | 扱い |
+|---|---|---|
+| 日の原因 `comp.price_move[k]` を試験が見ていない | 2×3＝6 | 直した：`testCompetitorShare` に、`dayCauses` が全部の競合の動きを 0 で出す行。変異（出す行を消す）で落ちることを確かめた |
+| 「家で済ませる」の重みが桁落ちで丸め誤差になるデータを通す | 1×2＝2 | バグ一覧 B24 |
+- 未検証事項の「`expectedVisits` が重くなった」：Actions のヘッドレス 365 日×種 20 の時間で見る（下の Actions の行）。

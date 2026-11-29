@@ -7,6 +7,7 @@
 
 #include "model/demand.h"
 #include "test_paths.h"
+#include "world/day.h"
 
 using namespace sm;
 
@@ -30,6 +31,13 @@ TEST_CASE("testCompetitorShare") {
     const Coefs coefs{{"eff_comp_price_attr", -2.0}};
     Causes still;   // every competitor's move at 0
     for (const CompetitorDef& k : data.competitors) still["comp.price_move[" + k.id + "]"] = 0.0;
+    // The day's causes carry every competitor's move, at 0 while the prices stay (m3-compete review, 2 x 3 = 6).
+    const Causes day = dayCauses(data, WorldState{}, Weather{});
+    for (const CompetitorDef& k : data.competitors) {
+        const auto move = day.find("comp.price_move[" + k.id + "]");
+        REQUIRE_MESSAGE(move != day.end(), k.id);
+        CHECK(move->second == 0.0);
+    }
     for (const SegmentDef& s : data.segments) {
         for (const DistrictDef& d : data.districts) {
             const std::string where = s.id + " " + d.id;
