@@ -23,7 +23,7 @@ namespace {
 using nlohmann::json;
 
 // The files of the game data, in name order (the fingerprint follows this order).
-constexpr const char* const kFiles[] = {"calendar.json", "effects.json", "products.json", "store.json", "town.json"};
+constexpr const char* const kFiles[] = {"calendar.json", "effects.json", "products.json", "scenarios.json", "store.json", "town.json"};
 constexpr const char* const kTargets[] = {"category_rate", "markdown_scale", "reputation_delta", "store_attraction", "utility",
                                            "visit_rate", "wait_tolerance"};
 constexpr const char* const kForms[] = {"linear", "log", "saturate", "threshold"};
@@ -284,6 +284,24 @@ void readEffects(const json& doc, GameData& data) {
     data.effects = std::move(effects);
 }
 
+void readScenarios(const json& doc, GameData& data) {
+    const json& rows = getTable(doc, "scenarios", "scenarios.json");
+    if (rows.empty()) fail("scenarios.json: no scenario");
+    const json& row = rows.at(0);
+    const std::string place = itemAt("scenarios", 0);
+    ScenarioDef scenario;
+    scenario.id = getText(row, "id", place);
+    scenario.label = getText(row, "label", place);
+    scenario.months = static_cast<int>(getInteger(row, "months", place));
+    scenario.targetCash = getInteger(row, "targetCash", place);
+    const std::string goalsPlace = fieldAt(place, "goals");
+    const json& goals = field(row, "goals", place);
+    scenario.goalGrossMargin = getInteger(goals, "grossMargin", goalsPlace);
+    scenario.goalCustomersPerDay = getNumber(goals, "customersPerDay", goalsPlace);
+    scenario.goalWasteRatePct = getNumber(goals, "wasteRatePct", goalsPlace);
+    data.scenario = scenario;
+}
+
 void readCalendar(const json& doc, GameData& data) {
     const std::string place = "calendar";
     const std::string startPlace = fieldAt(place, "start");
@@ -378,6 +396,11 @@ std::vector<std::string> collectProblems(const GameData& data) {
     if (!(store.serviceMin > 0.0 && store.maxWaitMin > 0.0)) problems.push_back("store: serviceMin and maxWaitMin must be above 0");
     if (store.flyerCostPerHousehold < 0 || store.flyerMaxItems < 1) {
         problems.push_back("store: flyerCostPerHousehold must be 0 or more, flyerMaxItems 1 or more");
+    }
+    const ScenarioDef& scenario = data.scenario;
+    if (scenario.months < 1 || scenario.targetCash < 0 || scenario.goalGrossMargin < 0 || !(scenario.goalCustomersPerDay >= 0.0)
+        || !(scenario.goalWasteRatePct >= 0.0)) {
+        problems.push_back("scenario " + quoted(scenario.id) + ": months must be 1 or more and the goals 0 or more");
     }
     checkIds("segments", data.segments, problems);
     for (const SegmentDef& segment : data.segments) {
@@ -493,6 +516,7 @@ DataResult loadGameData(const std::string& dir) {
     load("town.json", readTown);
     load("effects.json", readEffects);
     load("calendar.json", readCalendar);
+    load("scenarios.json", readScenarios);
 
     for (const std::string& problem : collectProblems(result.data)) problems.push_back(problem);
     return result;

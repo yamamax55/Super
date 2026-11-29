@@ -79,7 +79,10 @@ int runHeadless(const std::vector<std::string>& args, std::string& report) {
         for (const auto& [id, units] : v.stock) if (units < 0) { end = "violation"; violation = "negative stock: " + id; }
         if (!v.gameOver && v.cash < 0) { end = "violation"; violation = "negative cash without the end"; }
         if (end == "violation") break;
-        if (v.gameOver) { end = "game_over"; break; }
+        if (v.gameOver) {   // the cash ran out (game_over) or the scenario's deadline came (scenario_end, tasks/m1-goals): both exit 0
+            end = gameEnd(*game) == GameEnd::CashOut ? "game_over" : "scenario_end";
+            break;
+        }
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     nlohmann::json result = {{"seed", seed}, {"policy", policy}, {"mode", mode}, {"days", days}, {"days_run", run}, {"end", end},

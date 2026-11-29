@@ -463,4 +463,50 @@ LedgerTable monthTable(const GameData& data, const ObsLog& obs) {
     return ledgerTable(columns, totals);
 }
 
+namespace {
+std::string withCommas(long long value) {
+    const bool negative = value < 0;
+    std::string digits = std::to_string(negative ? -value : value), out;
+    for (std::size_t i = 0; i < digits.size(); ++i) {
+        if (i > 0 && (digits.size() - i) % 3 == 0) out += ',';
+        out += digits[i];
+    }
+    return negative ? "-" + out : out;
+}
+std::string oneDecimal(double value) {
+    char text[32];
+    std::snprintf(text, sizeof text, "%.1f", value);
+    return text;
+}
+}  // namespace
+
+GoalsModel goalsModel(const Game& game) {
+    const GameData& data = gameData(game);
+    const ScenarioDef& scenario = data.scenario;
+    GoalsModel model;
+    model.scenario = scenario.label;
+    const int lastMonth = data.calendar.start.month - 1 + scenario.months - 1;   // 0-based from January of the start year
+    model.deadline = std::to_string(data.calendar.start.year + lastMonth / 12) + "年" + std::to_string(lastMonth % 12 + 1) + "月の末";
+    const VisibleStore store = visibleStore(game);
+    model.cash = "資金 " + withCommas(store.cash) + " 円／目標 " + withCommas(scenario.targetCash) + " 円";
+    const MonthSoFar now = monthSoFar(game);
+    model.monthTitle = std::to_string(now.month) + "月のこれまで（" + std::to_string(now.totals.days) + "日）";
+    model.month.push_back(GoalLine{"粗利", withCommas(now.totals.grossMargin) + " 円", withCommas(scenario.goalGrossMargin) + " 円以上",
+                                   now.check.grossMargin});
+    model.month.push_back(GoalLine{"1日の客数", oneDecimal(now.check.customersPerDay) + " 人", oneDecimal(scenario.goalCustomersPerDay) + " 人以上",
+                                   now.check.customers});
+    model.month.push_back(GoalLine{"廃棄の率", oneDecimal(now.check.wasteRatePct) + "%", oneDecimal(scenario.goalWasteRatePct) + "% 以下",
+                                   now.check.waste});
+    for (const MonthResult& r : monthResults(game))
+        model.closed.push_back(GoalMonthRow{std::to_string(r.year) + "年" + std::to_string(r.month) + "月", r.check.grossMargin,
+                                            r.check.customers, r.check.waste, r.check.met()});
+    switch (gameEnd(game)) {
+        case GameEnd::Won: model.end = "期限に資金の目標に届きました。経営は成功です。"; break;
+        case GameEnd::Lost: model.end = "期限に資金の目標に届きませんでした。"; break;
+        case GameEnd::CashOut: model.end = "資金が尽きました。"; break;
+        case GameEnd::None: break;
+    }
+    return model;
+}
+
 }  // namespace sm

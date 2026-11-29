@@ -22,7 +22,7 @@
 | 名前 | 観測の記録は `observe/record.*`（と `observe/obs_log.*`）。データの読み込みは `core/data_load.*`（`loadGameData`）。`json_load.*` は使わない | 世界モデル・保存の詳細設計に合わせる |
 | include の向き（§1.2 の表の直し） | `model/` は `core/`・`ontology/`・`model/` を読んでよい。`world/` は `books/` を読んでよい（帳簿の関数は純粋）。`belief/`・`ui/` は `world/public.h` だけを読んでよい（ほかの `world/` は reject）。`ui/` は `sim/public.h` も読んでよい。見える状態の型は `world/public.h`、命令の型は `sim/public.h`（UD-24 の行の「見える状態」は `world/public.h` の誤り）。`ontology/` は `belief/` を読まない（`Affects` は `ui/` が作る） | 情報の壁の出入り口を決めた所に限る |
 | `sim` の層 | §1.1 の木、§4 の `logic-syntax` の for 文、§4.1 の層の表に `sim` を足す | AGENTS.md §2 |
-| ヘッドレス | `--policy` は省略できて既定は `keep`。`game_over`（資金が尽きた終わり）は終了コード 0・`end: game_over`。Actions の手は終了コードに加えて `result.json` の `end` が `completed` か `game_over` であることを確かめる | 世界モデル §6 |
+| ヘッドレス | `--policy` は省略できて既定は `keep`。`game_over`（資金が尽きた終わり）は終了コード 0・`end: game_over`。シナリオの期限の終わり（勝ちも負けも）は終了コード 0・`end: scenario_end`（m1-goals）。Actions の手は終了コードに加えて `result.json` の `end` が `completed` か `game_over` であることを確かめる | 世界モデル §6 |
 
 - 元にしたもの：[基本設計書](basic-design.md)の B14・B15・B16、[g4exlike から使う資産](g4exlike-reuse.md)、`AGENTS.md`、`.github/workflows/check.yml`。タスクは `tasks/dd-build/`。
 - 確かめたことには g4exlike のファイルの行番号を付ける。`build-app.ps1`・`tests/run.ps1`・`run-preview.ps1`・`pch.ps1` は、g4exlike の `prototypes/dxlib-title/` または `scripts/`・`tests/` にあるものを指す（Super にはまだ無い）。版は [g4exlike から使う資産](g4exlike-reuse.md) の書く `7015f66` とする（この作業場所の g4exlike の版は確認していない）。

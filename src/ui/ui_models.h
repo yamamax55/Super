@@ -97,6 +97,18 @@ struct BooksModel {
 };
 BooksModel booksModel(const ObsLog& obs);
 
+// The goals tab of the books window (tasks/m1-goals): the scenario, this month so far against the goals, and the closed months.
+struct GoalLine { std::string label, current, goal; bool reached = false; };
+struct GoalMonthRow { std::string month; bool grossMargin = false, customers = false, waste = false; int met = 0; };
+struct GoalsModel {
+    std::string scenario, deadline, cash;   // 「自由な経営（1年）」「2028年3月の末」「資金 3,433,135 円／目標 12,000,000 円」
+    std::string monthTitle;                 // 「5月のこれまで（3日）」
+    std::vector<GoalLine> month;            // gross margin, customers a day, waste rate
+    std::vector<GoalMonthRow> closed;       // in time order
+    std::string end;                        // the scenario's end in words; empty while it goes on
+};
+GoalsModel goalsModel(const Game& game);
+
 // The weekly report and the monthly profit and loss of the books window (tasks/m1-books): a column per period, a row per item.
 // The numbers come from books/ledger; this only lays them out. yen rows hold yen, the others counts.
 struct LedgerRow { std::string label; bool yen = true; bool total = false; std::vector<long long> cells; };

@@ -7,6 +7,7 @@
 #include <vector>
 #include "belief/beliefs.h"
 #include "belief/experiment.h"
+#include "books/goals.h"
 #include "observe/obs_log.h"
 #include "world/public.h"
 
@@ -60,6 +61,16 @@ constexpr int kMaxMarkdown = 90;
 // districts' households x flyerCostPerHousehold) above the cash: NoMoney. Morning only. Paid at the closing of its first day.
 struct FlyerPlan { std::vector<FlyerItem> items; std::vector<std::string> districts; };
 CommandReceipt setFlyer(Game& game, const FlyerPlan& plan);
+// The scenario (tasks/m1-goals). The month results and the end are worked out from the log and the cash, never saved.
+enum class GameEnd { None, CashOut, Won, Lost };
+GameEnd gameEnd(const Game& game);
+struct MonthResult { int year = 0, month = 0; GoalCheck check; };
+MonthGoals monthGoals(const GameData& data);
+// One per closed month, in time order.
+std::vector<MonthResult> monthResults(const Game& game);
+// The month not closed yet, so far; days 0 on its first morning.
+struct MonthSoFar { int year = 0, month = 0; LedgerTotals totals; GoalCheck check; };
+MonthSoFar monthSoFar(const Game& game);
 // The first day of the week a flyer planned today would run: the next Monday after today.
 int nextFlyerStart(const Game& game);
 // What a flyer to these districts costs (0 for an unknown one).
