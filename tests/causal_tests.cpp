@@ -180,6 +180,13 @@ TEST_CASE("testCausalCommandBoundaries") {
     second.testPrice = low;
     REQUIRE(startExperiment(*g, second).accepted);
     CHECK(experiments(*g).back().basePrice == p.basePrice + 7);
+
+    // G (m1-sweep review P2, 2 x 3 = 6): this week's flyer, not only next week's, keeps its product out of an experiment.
+    auto f = newGame(data, 17, GameMode::Causal);
+    REQUIRE(setFlyer(*f, onP).accepted);
+    for (int i = 0; i < 8 && visibleStore(*f).flyerNow.startDay < 0; ++i) { autoMorning(*f, false, 17); advance(*f, AdvanceMode::OneDay); }
+    REQUIRE(visibleStore(*f).flyerNow.startDay == visibleStore(*f).day);
+    CHECK(startExperiment(*f, plan).error == CommandError::Locked);
 }
 
 // E (independent review P2): a broken events.json is reported for the causal mode instead of silently giving no hidden events.

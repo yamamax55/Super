@@ -266,6 +266,7 @@ TEST_CASE("testSaveRejectsMismatch") {
         {"gap-range.json", [](nlohmann::json& j) { j["world"]["shelfGapPrev"] = {{"vegetable", 1.5}}; }},
         // m1-sweep B15: the end's mark must agree with the cash and the closed months (this save: cash above 0, no month closed).
         {"end-flag.json", [](nlohmann::json& j) { j["world"]["gameOver"] = true; }},
+        {"cash-without-end.json", [](nlohmann::json& j) { j["world"]["cash"] = -1; }},   // the other way: below 0 without the end
         // m1-sweep B17: the guidance's marks must be as many as the data's cards, and its closed mark a boolean.
         {"guide-length.json", [](nlohmann::json& j) { j["guide"].push_back(false); }},
         {"guide-type.json", [](nlohmann::json& j) { j["guideClosed"] = 1; }},
