@@ -78,6 +78,24 @@ void raiseNotices(Game& g, const DayResult& r) {
     if (d.day == 1) g.notices.push_back(Notice{r.day, "月が替わりました。帳簿で先月の損益を見られます。", true});
 }
 
+// The month closed by the day just run (tasks/m1-goals): its goals, and at the scenario's deadline the end. A game whose cash ran
+// out the same day ends by the cash.
+void closeMonth(Game& g, const DayResult& r) {
+    if (dateOfDay(g.data.calendar, g.world.day).day != 1) return;
+    const std::vector<MonthResult> results = monthResults(g);
+    if (results.empty()) return;
+    const MonthResult& last = results.back();
+    const auto mark = [](bool reached) { return reached ? "○" : "×"; };
+    char line[256];
+    std::snprintf(line, sizeof line, "%d月の目標：3つのうち %d つ達成（粗利 %s、客数 %s、廃棄 %s）", last.month, last.check.met(),
+                  mark(last.check.grossMargin), mark(last.check.customers), mark(last.check.waste));
+    g.notices.push_back(Notice{r.day, line, true});
+    if (g.world.gameOver || static_cast<int>(results.size()) < g.data.scenario.months) return;
+    g.world.gameOver = true;   // the deadline
+    const bool won = g.world.cash >= g.data.scenario.targetCash;
+    g.notices.push_back(Notice{r.day, won ? "期限です。資金の目標に届きました。経営は成功です。" : "期限です。資金の目標に届きませんでした。経営は終わりです。", true});
+}
+
 std::vector<std::string> revealedEffects(const Game& g) {
     std::vector<std::string> ids;
     for (const auto& h : g.obs.hints) ids.push_back(h.effectId);
@@ -347,6 +365,34 @@ Yen flyerCost(const GameData& data, const std::vector<std::string>& districts) {
     return static_cast<Yen>(std::llround(households)) * data.store.flyerCostPerHousehold;
 }
 
+GameEnd gameEnd(const Game& g) {
+    if (!g.world.gameOver) return GameEnd::None;
+    if (g.world.cash < 0) return GameEnd::CashOut;
+    return g.world.cash >= g.data.scenario.targetCash ? GameEnd::Won : GameEnd::Lost;
+}
+
+MonthGoals monthGoals(const GameData& data) {
+    return MonthGoals{data.scenario.goalGrossMargin, data.scenario.goalCustomersPerDay, data.scenario.goalWasteRatePct};
+}
+
+std::vector<MonthResult> monthResults(const Game& g) {
+    std::vector<MonthResult> results;
+    for (const MonthLedger& m : monthLedgers(g.data.calendar, g.obs))
+        if (m.complete) results.push_back(MonthResult{m.year, m.month, checkGoals(monthGoals(g.data), m.totals)});
+    return results;
+}
+
+MonthSoFar monthSoFar(const Game& g) {
+    MonthSoFar now;
+    const Date today = dateOfDay(g.data.calendar, g.world.day);
+    now.year = today.year;
+    now.month = today.month;
+    for (const MonthLedger& m : monthLedgers(g.data.calendar, g.obs))
+        if (m.year == today.year && m.month == today.month) now.totals = m.totals;
+    now.check = checkGoals(monthGoals(g.data), now.totals);
+    return now;
+}
+
 int nextFlyerStart(const Game& g) { return g.world.day + 7 - weekdayOfDay(g.data.calendar, g.world.day); }
 
 CommandReceipt setFlyer(Game& g, const FlyerPlan& plan) {
@@ -405,6 +451,7 @@ int advance(Game& g, AdvanceMode mode) {
                 g.notices.push_back(Notice{r.day, "実験 " + e.id + " が終わりました。実験の窓で結果を見られます。", true});
         recordDay(g.data, r, g.world, g.obs);
         raiseNotices(g, r);
+        closeMonth(g, r);
         ++days;
         if (g.world.gameOver) break;
         beginDay(g);

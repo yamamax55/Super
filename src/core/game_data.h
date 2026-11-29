@@ -70,6 +70,16 @@ double bandHours(int openMinute, int closeMinute, int band);
 // is over the counts).
 int minStaffNeeded(const std::array<int, 3>& registers, const std::array<double, 3>& hours, int maxHoursPerDay);
 
+// The scenario (docs/requirements.md F17, tasks/m1-goals): its deadline in months, the cash to reach by then, and the
+// monthly goals (gross margin at least, customers a day at least, waste as a percent of revenue at most).
+struct ScenarioDef {
+    std::string id, label;
+    int months = 12;
+    Yen targetCash = 0;
+    Yen goalGrossMargin = 0;
+    double goalCustomersPerDay = 0.0, goalWasteRatePct = 0.0;
+};
+
 struct GameData {
     std::vector<ProductDef> products;      // id order
     std::vector<CategoryDef> categories;   // id order
@@ -79,6 +89,7 @@ struct GameData {
     std::vector<EffectDef> effects;        // id order
     StoreDef store;
     Calendar calendar;
+    ScenarioDef scenario;                  // scenarios.json: the first scenario (one for now)
     std::string rulesFingerprint;          // 16 hex digits (docs/detail-save-data.md section 3.2)
     std::string assetsDir;                 // where it was read from (sim/ reads events.json from it in the causal mode)
 

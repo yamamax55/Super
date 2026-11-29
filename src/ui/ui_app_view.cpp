@@ -231,6 +231,19 @@ public:
                 return true;
             }
             error = "scene markdown-week: the game could not be made";
+        } else if (scene == "goals-month") {
+            // The morning of day 61 (June 1): April and May closed, the goals tab of the books.
+            startGame(newSceneGame(data_));
+            if (game_) {
+                for (int i = 0; i < 61; ++i) {
+                    autoMorning(*game_, false, beliefSeed(*game_));
+                    advance(*game_, AdvanceMode::OneDay);
+                }
+                open_[indexOf(Window::Books)] = true;
+                booksGoalsFirst_ = true;
+                return true;
+            }
+            error = "scene goals-month: the game could not be made";
         } else if (scene == "flyer-week") {
             // The middle of a flyer week: five sale items to two districts, planned on day 0 for days 4..10, seen on day 7.
             startGame(newSceneGame(data_));
@@ -294,7 +307,8 @@ public:
         const bool staff = scene == "staff-day2";
         const bool markdown = scene == "markdown-week";
         const bool flyer = scene == "flyer-week";
-        if (!desk && !month && !causalDay && !result && !staff && !markdown && !flyer) return problems;
+        const bool goals = scene == "goals-month";
+        if (!desk && !month && !causalDay && !result && !staff && !markdown && !flyer && !goals) return problems;
         if (!game_) {
             problems.push_back(scene + ": there is no game");
             return problems;
@@ -305,6 +319,7 @@ public:
         if ((causalDay || result) && gameMode(*game_) != GameMode::Causal)
             problems.push_back(scene + ": the game is not in the causal mode");
         if (causalDay && !sceneInquired_) problems.push_back("causal-day1: the inquiry was refused");
+        if (goals && monthResults(*game_).size() != 2u) problems.push_back("goals-month: April and May are not both closed");
         if (flyer) {
             if (!sceneFlyerSent_) problems.push_back("flyer-week: the flyer was refused");
             if (visibleStore(*game_).flyerNow.startDay != 4) problems.push_back("flyer-week: no flyer this week");
@@ -768,6 +783,8 @@ private:
 
             if (store.gameOver) {
                 ImGui::TextUnformatted("経営は終わりです");
+                const std::string ending = goalsModel(*game_).end;   // the scenario's end or the cash (tasks/m1-goals)
+                if (!ending.empty()) ImGui::TextWrapped("%s", ending.c_str());
                 if (ImGui::Button("題名へ", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) {
                     toTitle();
                     ImGui::End();
@@ -1281,6 +1298,12 @@ private:
                 drawLedger(monthTable(data_, obs), "month");
                 ImGui::EndTabItem();
             }
+            const ImGuiTabItemFlags goalsFlags = booksGoalsFirst_ ? ImGuiTabItemFlags_SetSelected : 0;
+            booksGoalsFirst_ = false;
+            if (ImGui::BeginTabItem("目標", nullptr, goalsFlags)) {
+                drawGoals(goalsModel(*game_));
+                ImGui::EndTabItem();
+            }
             if (!ImGui::BeginTabItem("日報")) {
                 ImGui::EndTabBar();
                 ImGui::End();
@@ -1330,6 +1353,59 @@ private:
             ImGui::EndTabBar();
         }
         ImGui::End();
+    }
+
+    // The goals tab (tasks/m1-goals): the scenario and its deadline, this month so far against the goals, the closed months.
+    void drawGoals(const GoalsModel& model) const {
+        ImGui::Text("%s　期限 %s", model.scenario.c_str(), model.deadline.c_str());
+        ImGui::TextUnformatted(model.cash.c_str());
+        if (!model.end.empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Amber));
+            ImGui::TextWrapped("%s", model.end.c_str());
+            ImGui::PopStyleColor();
+        }
+        ImGui::Separator();
+        ImGui::TextUnformatted(model.monthTitle.c_str());
+        if (ImGui::BeginTable("goalsNow", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
+            ImGui::TableSetupColumn("目標");
+            ImGui::TableSetupColumn("今");
+            ImGui::TableSetupColumn("目安");
+            ImGui::TableHeadersRow();
+            for (const GoalLine& line : model.month) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(line.label.c_str());
+                ImGui::TableNextColumn();
+                ImGui::PushStyleColor(ImGuiCol_Text, uiTone(line.reached ? UiTone::Cyan : UiTone::Muted));
+                ImGui::TextUnformatted(line.current.c_str());
+                ImGui::PopStyleColor();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(line.goal.c_str());
+            }
+            ImGui::EndTable();
+        }
+        ImGui::Separator();
+        if (model.closed.empty()) {
+            ImGui::TextDisabled("締まった月はまだありません");
+            return;
+        }
+        if (ImGui::BeginTable("goalsClosed", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY)) {
+            ImGui::TableSetupScrollFreeze(0, 1);
+            for (const char* name : {"月", "粗利", "客数", "廃棄", "達成"}) ImGui::TableSetupColumn(name);
+            ImGui::TableHeadersRow();
+            for (const GoalMonthRow& row : model.closed) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(row.month.c_str());
+                for (bool reached : {row.grossMargin, row.customers, row.waste}) {
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(reached ? "○" : "×");
+                }
+                ImGui::TableNextColumn();
+                ImGui::Text("%d / 3", row.met);
+            }
+            ImGui::EndTable();
+        }
     }
 
     // A table of the weekly report or the monthly profit and loss: the item, then a column per period.
@@ -1724,13 +1800,14 @@ private:
     WhatIfResult whatIfResult_;
     bool sceneInquired_ = false;           // the scene causal-day1: 「聞き込み」 was accepted
     bool sceneFlyerSent_ = false;          // the scene flyer-week: the flyer was accepted
-    bool booksMonthFirst_ = false;         // the books window opens on the monthly profit and loss once (the scene game-month)
+    bool booksMonthFirst_ = false;
+    bool booksGoalsFirst_ = false;         // the books window opens on the goals once (the scene goals-month)         // the books window opens on the monthly profit and loss once (the scene game-month)
 };
 
 }  // namespace
 
 std::vector<std::string> uiSceneNames() {
-    return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2", "markdown-week", "flyer-week"};
+    return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2", "markdown-week", "flyer-week", "goals-month"};
 }
 
 std::unique_ptr<UiApp> makeUiApp(const UiAppConfig& config, std::string& error) {

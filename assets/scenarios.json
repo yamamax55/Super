@@ -1,0 +1,6 @@
+{
+  "scenarios": [
+    {"id": "free_year", "label": "自由な経営（1年）", "months": 12, "targetCash": 12000000,
+     "goals": {"grossMargin": 6500000, "customersPerDay": 800, "wasteRatePct": 1.0}}
+  ]
+}

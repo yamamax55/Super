@@ -16,3 +16,7 @@
 | B10 | 2026-11-29 | 実験中の商品をチラシに載せると、チラシの値段が実験の値段を上書きし、実験の結果が汚れる | 1×4＝4 | tasks/m1-flyer/checks.md S1 | 未 |
 | B11 | 2026-11-29 | 月の損益の列の名に年が無く、12か月を超えると同じ月の名が並ぶ | 2×2＝4 | tasks/m1-books/checks.md R4 | 未 |
 | B12 | 2026-11-29 | `check_layers.py` に `books/` の規則（`world/`・`sim/` を読まない、`world/` が `books/` を読まない）が無い | 1×3＝3 | tasks/m1-books/checks.md R5 | 未 |
+| B13 | 2026-11-29 | シナリオの検査（months<1・目標が負）に E の試験の行が無い | 1×3＝3 | tasks/m1-goals/checks.md R1 | 未 |
+| B14 | 2026-11-29 | `ui_app_view.cpp` の `booksMonthFirst_`・`booksGoalsFirst_` の行のコメントが崩れている | 1×1＝1 | tasks/m1-goals/checks.md R2 | 未 |
+| B15 | 2026-11-29 | 手で書き換えた保存で、終わりの印と締まった月の数が食い違っても拒まない（終わりの文が誤る） | 1×3＝3 | tasks/m1-goals/checks.md R3 | 未 |
+| B16 | 2026-11-29 | 廃棄の率の目標が 0.7% のような値だと、ちょうどの値が浮動小数の誤差で未達になる（整数で比べれば直る） | 1×3＝3 | tasks/m1-goals/checks.md R4 | 未 |
