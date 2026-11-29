@@ -1,6 +1,6 @@
 # m3-season：進み具合
 
-- ブランチ：作業は `work/c`（ローカルの `m3-season-c`、段B2 の版 `7432740` の上）。PR #14 のマージの後に `ccr-fb1175e3-1lw37w` へ移す。
+- ブランチ：`work/c`（ローカルの `m3-season-c`）で作り、PR #14 のマージ（`c3b9e65`）の後に `ccr-fb1175e3-1lw37w` へ移した（cherry-pick、競合なし）。
 
 ## 変更ファイル
 - GLM の作業員（`work/glm/m3-season`、報告は `reports/glm-worker.md`）：`assets/seasons.json`・`src/core/seasons.{h,cpp}`・`tests/seasons_tests.cpp`
