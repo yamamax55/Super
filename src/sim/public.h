@@ -54,6 +54,16 @@ CommandReceipt setStockers(Game& game, int band, int count);
 // The markdown before closing of a category (tasks/m1-markdown): 0..kMaxMarkdown % (else BadValue; 0 is none), an unknown
 // category Unknown. Morning only. It stays until changed.
 constexpr int kMaxMarkdown = 90;
+// The flyer for the week from next Monday (tasks/m1-flyer), replacing the one planned. No items and no districts: none. Items
+// without districts or the other way round, a repeated item or district, or a price outside 1 yen and the price ratios of
+// store.json: BadValue. More items than flyerMaxItems: TooLarge. An unknown product or district: Unknown. A cost (the
+// districts' households x flyerCostPerHousehold) above the cash: NoMoney. Morning only. Paid at the closing of its first day.
+struct FlyerPlan { std::vector<FlyerItem> items; std::vector<std::string> districts; };
+CommandReceipt setFlyer(Game& game, const FlyerPlan& plan);
+// The first day of the week a flyer planned today would run: the next Monday after today.
+int nextFlyerStart(const Game& game);
+// What a flyer to these districts costs (0 for an unknown one).
+Yen flyerCost(const GameData& data, const std::vector<std::string>& districts);
 CommandReceipt setMarkdown(Game& game, const std::string& categoryId, int percent);
 // Runs whole days (docs/detail-world-model.md section 2.2). Returns the days run. Stops at game over.
 int advance(Game& game, AdvanceMode mode);

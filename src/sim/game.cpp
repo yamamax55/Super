@@ -21,7 +21,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 6;   // docs/versions.md (6: the markdown before closing, tasks/m1-markdown)
+constexpr int kSaveVersion = 7;   // docs/versions.md (7: the weekly flyer, tasks/m1-flyer)
 
 class Game {
 public:
@@ -104,6 +104,28 @@ void restoreEndedExperiments(Game& g) {
         if (g.world.day == e.startDay + e.days) g.world.prices[e.productId] = e.basePrice;
 }
 
+// A flyer in the save: [startDay, [[productId, price]...], [districtId...], cost].
+json flyerJson(const Flyer& f) {
+    json items = json::array();
+    for (const FlyerItem& item : f.items) items.push_back({item.productId, item.price});
+    return json::array({f.startDay, items, f.districts, f.cost});
+}
+// The flyer of a save; false when it names an unknown product or district or holds a price or cost below 0.
+bool flyerFrom(const GameData& data, const json& j, Flyer& f) {
+    f.startDay = j.at(0);
+    for (const auto& item : j.at(1)) f.items.push_back(FlyerItem{item.at(0), item.at(1)});
+    f.districts = j.at(2).get<std::vector<std::string>>();
+    f.cost = j.at(3);
+    bool ok = f.cost >= 0;
+    for (const FlyerItem& item : f.items) ok = ok && data.product(item.productId) && item.price >= 1;
+    for (const std::string& d : f.districts) {
+        bool known = false;
+        for (const DistrictDef& def : data.districts) known = known || def.id == d;
+        ok = ok && known;
+    }
+    return ok;
+}
+
 json saveBody(const Game& g) {
     json j;
     j["format"] = "super-save";
@@ -115,7 +137,7 @@ json saveBody(const Game& g) {
                   {"nextOrderNo", w.nextOrderNo}, {"stockoutBandsPrev", w.stockoutBandsPrev}, {"gameOver", w.gameOver},
                   {"openMinute", w.openMinute}, {"closeMinute", w.closeMinute}, {"registers", w.registers},
                   {"stockers", w.stockers}, {"shelfGapPrev", w.shelfGapPrev},
-                  {"markdown", w.markdown}};
+                  {"markdown", w.markdown}, {"flyerNow", flyerJson(w.flyerNow)}, {"flyerNext", flyerJson(w.flyerNext)}};
     json lots = json::array();
     for (const auto& l : w.lots) lots.push_back({l.productId, l.qty, l.receivedDay, l.expiryDay, l.unitCost});
     j["lots"] = lots;
@@ -164,6 +186,7 @@ std::string hex16(std::uint64_t v) {
 }
 
 CommandReceipt refuse(CommandError e) { return CommandReceipt{false, e}; }
+
 
 // The business hours the commands accept (docs/detail-world-model.md section 5.2).
 bool validHours(int openMinute, int closeMinute) {
@@ -257,6 +280,8 @@ VisibleStore visibleStore(const Game& g) {
     }
     v.shelfGaps = g.world.shelfGapPrev;
     v.markdown = g.world.markdown;
+    v.flyerNow = g.world.flyerNow.on(g.world.day) ? g.world.flyerNow : Flyer{};
+    v.flyerNext = g.world.flyerNext;
     v.staffCount = g.data.store.staffCount;
     v.maxHoursPerDay = g.data.store.maxHoursPerDay;
     return v;
@@ -312,6 +337,48 @@ CommandReceipt setBusinessHours(Game& g, int openMinute, int closeMinute) {
 }
 
 CommandReceipt setRegisters(Game& g, int band, int count) { return setRole(g, true, band, count); }
+
+Yen flyerCost(const GameData& data, const std::vector<std::string>& districts) {
+    double households = 0.0;
+    for (const std::string& id : districts)
+        for (const DistrictDef& d : data.districts)
+            if (d.id == id)
+                for (const auto& [segment, count] : d.households) households += count;
+    return static_cast<Yen>(std::llround(households)) * data.store.flyerCostPerHousehold;
+}
+
+int nextFlyerStart(const Game& g) { return g.world.day + 7 - weekdayOfDay(g.data.calendar, g.world.day); }
+
+CommandReceipt setFlyer(Game& g, const FlyerPlan& plan) {
+    if (g.world.gameOver) return refuse(CommandError::Locked);
+    if (g.world.phase != 0) return refuse(CommandError::NotMorning);
+    if (plan.items.empty() && plan.districts.empty()) {   // none for next week
+        g.world.flyerNext = Flyer{};
+        return CommandReceipt{true, CommandError::None};
+    }
+    if (plan.items.empty() || plan.districts.empty()) return refuse(CommandError::BadValue);
+    if (static_cast<int>(plan.items.size()) > g.data.store.flyerMaxItems) return refuse(CommandError::TooLarge);
+    for (std::size_t i = 0; i < plan.items.size(); ++i) {
+        const FlyerItem& item = plan.items[i];
+        const ProductDef* p = g.data.product(item.productId);
+        if (!p) return refuse(CommandError::Unknown);
+        const double ratio = static_cast<double>(item.price) / static_cast<double>(p->basePrice);
+        if (item.price < 1 || ratio < g.data.store.minPriceRatio || ratio > g.data.store.maxPriceRatio) return refuse(CommandError::BadValue);
+        for (std::size_t k = 0; k < i; ++k)
+            if (plan.items[k].productId == item.productId) return refuse(CommandError::BadValue);
+    }
+    for (std::size_t i = 0; i < plan.districts.size(); ++i) {
+        bool known = false;
+        for (const DistrictDef& d : g.data.districts) known = known || d.id == plan.districts[i];
+        if (!known) return refuse(CommandError::Unknown);
+        for (std::size_t k = 0; k < i; ++k)
+            if (plan.districts[k] == plan.districts[i]) return refuse(CommandError::BadValue);
+    }
+    const Yen cost = flyerCost(g.data, plan.districts);
+    if (cost > g.world.cash) return refuse(CommandError::NoMoney);
+    g.world.flyerNext = Flyer{nextFlyerStart(g), plan.items, plan.districts, cost};
+    return CommandReceipt{true, CommandError::None};
+}
 
 CommandReceipt setMarkdown(Game& g, const std::string& categoryId, int percent) {
     if (g.world.gameOver) return refuse(CommandError::Locked);
@@ -407,6 +474,10 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         g->world.stockers = w.at("stockers").get<std::array<int, 3>>();
         g->world.shelfGapPrev = w.at("shelfGapPrev").get<std::map<std::string, double>>();
         g->world.markdown = w.at("markdown").get<std::map<std::string, int>>();
+        if (!flyerFrom(data, w.at("flyerNow"), g->world.flyerNow) || !flyerFrom(data, w.at("flyerNext"), g->world.flyerNext)) {
+            error = "保存のチラシが正しくありません";
+            return nullptr;
+        }
         const auto& reg = g->world.registers;
         const auto& stk = g->world.stockers;
         bool counted = true;   // no negative count; staffable checks the sums against staffCount before its search (m1-staff R2)

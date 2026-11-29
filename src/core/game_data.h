@@ -54,6 +54,8 @@ struct StoreDef {
     int startRegisters[3] = {0, 0, 0};
     int startStockers[3] = {0, 0, 0};   // the stocking staff at the start by band (tasks/m1-staff-ui)
     double serviceMin = 1.2, maxWaitMin = 30.0;
+    Yen flyerCostPerHousehold = 0;   // the weekly flyer's cost per household of a district it goes to (tasks/m1-flyer)
+    int flyerMaxItems = 20;          // the most sale items on one flyer
     double baseAttraction = 0.0, outsideAttraction = 0.0;
     int startReputation = 500;   // 0..1000
     double minPriceRatio = 0.3, maxPriceRatio = 3.0;

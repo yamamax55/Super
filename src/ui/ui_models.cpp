@@ -405,4 +405,13 @@ int markdownSoldLastDay(const GameData& data, const ObsLog& obs, const std::stri
     return units;
 }
 
+std::string flyerLine(const GameData& data, const Flyer& flyer) {
+    if (flyer.startDay < 0) return std::string();
+    const Date first = dateOfDay(data.calendar, flyer.startDay), last = dateOfDay(data.calendar, flyer.startDay + 6);
+    char text[160];
+    std::snprintf(text, sizeof text, "%d/%d〜%d/%d  %d品・%d地区  費用 %lld 円", first.month, first.day, last.month, last.day,
+                  static_cast<int>(flyer.items.size()), static_cast<int>(flyer.districts.size()), static_cast<long long>(flyer.cost));
+    return text;
+}
+
 }  // namespace sm

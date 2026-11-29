@@ -46,7 +46,7 @@ double expectedVisits(const GameData& data, const Coefs& coefs, const Causes& ca
     if (band < 0 || band > 2 || hours <= 0.0 || homes <= 0.0) return 0.0;
     const SegmentDef* seg = findSegment(data, segment);
     if (seg == nullptr) return 0.0;
-    const double rate = seg->baseVisit[band] + targetSum(data, coefs, causes, "visit_rate", segment, "", "", band);
+    const double rate = seg->baseVisit[band] + targetSum(data, coefs, causes, "visit_rate", segment, "", "", band, district);
     const double self = std::exp(data.store.baseAttraction
                                  + targetSum(data, coefs, causes, "store_attraction", segment, "", "", kNoBand));
     const double share = self / (self + std::exp(data.store.outsideAttraction));

@@ -32,6 +32,7 @@ struct DayResult {
     std::map<std::string, ProductSale> sales;   // productId -> the day's sales (only products sold or out of stock)
     std::vector<Discard> discards;              // this morning's discards
     Yen revenue = 0, cost = 0, waste = 0, labor = 0, utilities = 0, rent = 0;
+    Yen flyer = 0;                               // the flyer paid today (tasks/m1-flyer)
 };
 
 // Morning steps 1-3: receive the orders, discard the expired lots, fix the weather. phase becomes 0 (the desk).

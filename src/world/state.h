@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include "core/game_data.h"
+#include "world/public.h"
 
 namespace sm {
 
@@ -29,6 +30,7 @@ struct WorldState {
     std::array<int, 3> stockers{};                     // the stocking staff by band (tasks/m1-staff-ui)
     std::map<std::string, double> shelfGapPrev;        // categoryId -> yesterday's shelf gap (0..1), only those above 0
     std::map<std::string, int> markdown;               // categoryId -> the markdown before closing, 1..90 % (tasks/m1-markdown)
+    Flyer flyerNow, flyerNext;                         // this week's flyer and next Monday's (tasks/m1-flyer)
     bool gameOver = false;
 };
 

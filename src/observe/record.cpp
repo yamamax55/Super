@@ -30,7 +30,7 @@ void recordDay(const GameData& data, const DayResult& result, const WorldState& 
     summary.revenue = result.revenue;
     summary.grossMargin = result.revenue - result.cost;
     summary.waste = result.waste;
-    summary.costs = result.labor + result.utilities + result.rent;
+    summary.costs = result.labor + result.utilities + result.rent + result.flyer;
     summary.cashEnd = afterClose.cash;
     summary.waitMinutes = result.waitMinutes;
     summary.waitedTooLong = result.waitedTooLong;

@@ -38,14 +38,15 @@ constexpr float kMinTableHeight = 120.0f;   // a table is at least this high (th
 constexpr float kPendingHeight = 110.0f;    // the list of the orders not arrived yet
 constexpr float kTitleKept = 80.0f;         // at least this much of a window's title bar stays on the display
 
-enum class Window { Desk, Products, Orders, Books, Why, Staff, Experiments, WhatIf, Beliefs, Count };
+enum class Window { Desk, Products, Orders, Books, Why, Staff, Flyer, Experiments, WhatIf, Beliefs, Count };
 constexpr int kWindowCount = static_cast<int>(Window::Count);
 constexpr int kCausalWindowCount = 3;      // the windows only the causal mode has (tasks/m2): the last three of the list
 
 const char* const kTitles[kWindowCount] = {"朝の机###desk", "商品と値札###products", "発注###orders", "帳簿###books", "なぜ？###why",
-                                           "人の配置###staff", "実験###experiments", "もし〜なら###whatif", "仮説の図###beliefs"};
-const char* const kMenuLabels[kWindowCount] = {"朝の机", "商品と値札", "発注", "帳簿", "なぜ？", "人の配置", "実験", "もし〜なら",
-                                               "仮説の図"};
+                                           "人の配置###staff", "チラシ###flyer", "実験###experiments", "もし〜なら###whatif",
+                                           "仮説の図###beliefs"};
+const char* const kMenuLabels[kWindowCount] = {"朝の机", "商品と値札", "発注", "帳簿", "なぜ？", "人の配置", "チラシ", "実験",
+                                               "もし〜なら", "仮説の図"};
 
 // A window's default place: left, top, width and height as shares of the display (1920x1080 is the base, detail-ui.md U1.3).
 // The three columns do not overlap: the products and the orders on the left, the books and 「なぜ？」 in the middle, the desk
@@ -60,6 +61,7 @@ constexpr RectF kRects[kWindowCount] = {
     {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the books
     {0.4917f, 0.4630f, 0.2490f, 0.5296f},   // why
     {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the staff (the books' place; tasks/m1-staff-ui)
+    {0.0042f, 0.4630f, 0.4802f, 0.5296f},   // the flyer (the orders' place; tasks/m1-flyer)
     {0.0042f, 0.0444f, 0.4802f, 0.6200f},   // the experiments (the products' place, and taller)
     {0.4917f, 0.4630f, 0.2490f, 0.5296f},   // the what-if (why's place)
     {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the beliefs (the books' place)
@@ -198,6 +200,7 @@ public:
             open_.fill(false);
             for (int w = 0; w < kWindowCount - kCausalWindowCount; ++w) open_[static_cast<size_t>(w)] = true;   // the basic mode's
             open_[indexOf(Window::Staff)] = false;   // five: the staff window takes the books' place (its own scene staff-day2)
+            open_[indexOf(Window::Flyer)] = false;   // and the flyer the orders' (its own scene flyer-week)
             if (game_) return true;
             error = "scene desk-day1: the game could not be made";
         } else if (scene == "game-month") {
@@ -227,6 +230,26 @@ public:
                 return true;
             }
             error = "scene markdown-week: the game could not be made";
+        } else if (scene == "flyer-week") {
+            // The middle of a flyer week: five sale items to two districts, planned on day 0 for days 4..10, seen on day 7.
+            startGame(newSceneGame(data_));
+            if (game_) {
+                FlyerPlan plan;
+                for (const ProductDef& p : data_.products) {
+                    if (plan.items.size() == 5) break;
+                    if (p.category == "meat" || p.category == "snack") plan.items.push_back(FlyerItem{p.id, p.basePrice * 85 / 100});
+                }
+                plan.districts = {data_.districts[0].id, data_.districts[1].id};
+                sceneFlyerSent_ = setFlyer(*game_, plan).accepted;
+                for (int i = 0; i < 7; ++i) {
+                    autoMorning(*game_, true, beliefSeed(*game_));
+                    advance(*game_, AdvanceMode::OneDay);
+                }
+                open_[indexOf(Window::Orders)] = false;
+                open_[indexOf(Window::Flyer)] = true;
+                return true;
+            }
+            error = "scene flyer-week: the game could not be made";
         } else if (scene == "staff-day2") {
             // The second morning: the staff window with yesterday's waits, beside the products and the orders.
             startGame(newSceneGame(data_));
@@ -269,7 +292,8 @@ public:
         const bool result = scene == "experiment-result";
         const bool staff = scene == "staff-day2";
         const bool markdown = scene == "markdown-week";
-        if (!desk && !month && !causalDay && !result && !staff && !markdown) return problems;
+        const bool flyer = scene == "flyer-week";
+        if (!desk && !month && !causalDay && !result && !staff && !markdown && !flyer) return problems;
         if (!game_) {
             problems.push_back(scene + ": there is no game");
             return problems;
@@ -280,6 +304,10 @@ public:
         if ((causalDay || result) && gameMode(*game_) != GameMode::Causal)
             problems.push_back(scene + ": the game is not in the causal mode");
         if (causalDay && !sceneInquired_) problems.push_back("causal-day1: the inquiry was refused");
+        if (flyer) {
+            if (!sceneFlyerSent_) problems.push_back("flyer-week: the flyer was refused");
+            if (visibleStore(*game_).flyerNow.startDay != 4) problems.push_back("flyer-week: no flyer this week");
+        }
         if (markdown) {
             int sold = 0;
             for (const ProductDay& row : observations(*game_).products) sold += row.markdownSold;
@@ -340,6 +368,12 @@ private:
         ordersMessage_.clear();
         deskMessage_.clear();
         staffMessage_.clear();
+        flyerMessage_.clear();
+        flyerDraft_.clear();
+        flyerDistricts_.clear();
+        flyerCategory_.clear();
+        flyerProduct_.clear();
+        flyerPrice_ = 0;
         // The causal mode's windows (their forms are never shown in the basic mode).
         experimentsCategory_.clear();
         experimentsProduct_.clear();
@@ -699,6 +733,7 @@ private:
         if (open_[indexOf(Window::Books)]) drawBooks(obs);
         if (open_[indexOf(Window::Why)]) drawWhy(obs);
         if (open_[indexOf(Window::Staff)]) drawStaff(store, obs);
+        if (open_[indexOf(Window::Flyer)]) drawFlyer(store);
         // The causal mode's windows. The menu does not offer them and no scene opens them in the basic mode; the mode is
         // asked all the same, so they are never drawn there.
         if (gameMode(*game_) == GameMode::Causal) {
@@ -742,6 +777,10 @@ private:
                 if (ImGui::Button("次の知らせまで")) advanceGame(AdvanceMode::ToNextNotice);
                 if (ImGui::Button("おまかせ発注", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) autoOrder();
                 if (ImGui::Button("人の配置", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) open_[indexOf(Window::Staff)] = true;
+                if (ImGui::Button("チラシ", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) {
+                    open_[indexOf(Window::Flyer)] = true;
+                    open_[indexOf(Window::Orders)] = false;   // the two share a place
+                }
                 // Once a morning (the game refuses the second time).
                 if (causal && ImGui::Button("聞き込み", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) inquireNow();
             }
@@ -857,6 +896,123 @@ private:
                     for (const ShelfGapRow& row : model.shelfGaps) ImGui::BulletText("%s  %d%%", row.categoryLabel.c_str(), row.percent);
                 }
             }
+        }
+        ImGui::End();
+    }
+
+    // チラシ (detail-ui.md U2.6, tasks/m1-flyer): this week's and next week's flyers, and a draft of next week's: the items with
+    // their sale prices, the districts, the cost, and the buttons that send it or call it off.
+    void drawFlyer(const VisibleStore& store) {
+        const bool visible = beginWindow(Window::Flyer);
+        if (visible) {
+            const std::string now = flyerLine(data_, store.flyerNow), next = flyerLine(data_, store.flyerNext);
+            ImGui::Text("今週のチラシ：%s", now.empty() ? "なし" : now.c_str());
+            ImGui::Text("次の週のチラシ：%s", next.empty() ? "なし" : next.c_str());
+            ImGui::Separator();
+            ImGui::Text("次の週（%s から）のチラシを作る", dateText(data_.calendar, nextFlyerStart(*game_)).c_str());
+            if (flyerDraft_.empty() && flyerDistricts_.empty() && store.flyerNext.startDay >= 0) {   // start from the planned one
+                flyerDraft_ = store.flyerNext.items;
+                flyerDistricts_ = store.flyerNext.districts;
+            }
+
+            // Adding an item: the category, the product and the sale price (the base price at first).
+            const float em = ImGui::GetFontSize();
+            const CategoryDef* category = flyerCategory_.empty() ? nullptr : data_.category(flyerCategory_);
+            ImGui::SetNextItemWidth(em * 8.0f);
+            if (ImGui::BeginCombo("##flyerCategory", category ? category->label.c_str() : "売り場を選ぶ")) {
+                for (const CategoryDef& c : data_.categories)
+                    if (ImGui::Selectable((c.label + "##" + c.id).c_str(), category == &c)) {
+                        flyerCategory_ = c.id;
+                        flyerProduct_.clear();
+                    }
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            const ProductDef* product = flyerProduct_.empty() ? nullptr : data_.product(flyerProduct_);
+            ImGui::SetNextItemWidth(em * 12.0f);
+            if (ImGui::BeginCombo("##flyerProduct", product ? product->name.c_str() : "品を選ぶ")) {
+                for (const ProductDef& p : data_.products) {
+                    if (p.category != flyerCategory_) continue;
+                    if (ImGui::Selectable((p.name + "##" + p.id).c_str(), product == &p)) {
+                        flyerProduct_ = p.id;
+                        flyerPrice_ = static_cast<int>(p.basePrice);
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(em * 5.0f);
+            ImGui::InputInt("円##flyerPrice", &flyerPrice_, 0);
+            ImGui::SameLine();
+            const bool full = static_cast<int>(flyerDraft_.size()) >= data_.store.flyerMaxItems;
+            ImGui::BeginDisabled(!product || full);
+            if (ImGui::Button("足す") && product) {
+                bool listed = false;
+                for (FlyerItem& item : flyerDraft_)
+                    if (item.productId == product->id) { item.price = flyerPrice_; listed = true; }
+                if (!listed) flyerDraft_.push_back(FlyerItem{product->id, flyerPrice_});
+            }
+            ImGui::EndDisabled();
+            if (full) ImGui::TextDisabled("品を足せません（1週間に %d 品まで）", data_.store.flyerMaxItems);
+
+            if (flyerDraft_.empty()) {
+                ImGui::TextDisabled("特売の品はまだありません");
+            } else if (ImGui::BeginTable("flyerItems", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
+                ImGui::TableSetupColumn("品", ImGuiTableColumnFlags_WidthStretch);
+                ImGui::TableSetupColumn("基準", ImGuiTableColumnFlags_WidthFixed, em * 3.6f);
+                ImGui::TableSetupColumn("特売", ImGuiTableColumnFlags_WidthFixed, em * 3.6f);
+                ImGui::TableSetupColumn("外す", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoHeaderLabel, em * 3.0f);
+                ImGui::TableHeadersRow();
+                for (std::size_t i = 0; i < flyerDraft_.size(); ++i) {
+                    const ProductDef* p = data_.product(flyerDraft_[i].productId);
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(p ? p->name.c_str() : flyerDraft_[i].productId.c_str());
+                    ImGui::TableNextColumn();
+                    ImGui::Text("%lld", static_cast<long long>(p ? p->basePrice : 0));
+                    ImGui::TableNextColumn();
+                    ImGui::Text("%lld", static_cast<long long>(flyerDraft_[i].price));
+                    ImGui::TableNextColumn();
+                    ImGui::PushID(static_cast<int>(i));
+                    if (ImGui::SmallButton("外す")) {
+                        flyerDraft_.erase(flyerDraft_.begin() + static_cast<std::ptrdiff_t>(i));
+                        ImGui::PopID();
+                        break;
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
+            }
+
+            ImGui::TextUnformatted("配る地区");
+            for (const DistrictDef& d : data_.districts) {
+                const auto at = std::find(flyerDistricts_.begin(), flyerDistricts_.end(), d.id);
+                bool on = at != flyerDistricts_.end();
+                double households = 0.0;
+                for (const auto& [segment, count] : d.households) households += count;
+                ImGui::SameLine();
+                if (ImGui::Checkbox((d.label + "（" + std::to_string(static_cast<long long>(households)) + "世帯）##" + d.id).c_str(), &on)) {
+                    if (on) flyerDistricts_.push_back(d.id);
+                    else flyerDistricts_.erase(at);
+                }
+            }
+            ImGui::Text("費用の見込み %s 円", yenText(flyerCost(data_, flyerDistricts_)).c_str());
+            const bool ready = !flyerDraft_.empty() && !flyerDistricts_.empty();
+            if (!flyerDraft_.empty() && flyerDistricts_.empty()) ImGui::TextDisabled("配る地区を選んでください");
+            const auto answer = [this](CommandReceipt receipt, const char* done) {
+                flyerMessage_ = receipt.accepted ? std::string(done) : commandErrorText(receipt.error);
+                flyerError_ = !receipt.accepted;
+            };
+            ImGui::BeginDisabled(!ready);
+            if (ImGui::Button("この内容で出す")) answer(setFlyer(*game_, FlyerPlan{flyerDraft_, flyerDistricts_}), "次の週のチラシを決めました。");
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button("やめる")) {
+                answer(setFlyer(*game_, FlyerPlan{}), "次の週のチラシはやめました。");
+                flyerDraft_.clear();
+                flyerDistricts_.clear();
+            }
+            show(flyerMessage_, flyerError_);
         }
         ImGui::End();
     }
@@ -1489,7 +1645,12 @@ private:
     std::string whyProduct_;               // empty: no product chosen
     std::map<std::string, Draft> priceDrafts_;
     std::map<std::string, Draft> orderDrafts_;
-    std::string productsMessage_, ordersMessage_, deskMessage_, staffMessage_;   // the windows' last lines
+    std::string productsMessage_, ordersMessage_, deskMessage_, staffMessage_, flyerMessage_;   // the windows' last lines
+    std::vector<FlyerItem> flyerDraft_;            // the flyer being made (tasks/m1-flyer): not the game's until sent
+    std::vector<std::string> flyerDistricts_;
+    std::string flyerCategory_, flyerProduct_;
+    int flyerPrice_ = 0;
+    bool flyerError_ = false;
     bool productsError_ = false, ordersError_ = false, deskError_ = false;
     // The causal mode (tasks/m2): the form of a new experiment, the chosen experiment, and 「もし〜なら」.
     std::string experimentsCategory_;      // empty: every category
@@ -1506,13 +1667,14 @@ private:
     Draft whatIfPrice_;                    // the new price; base: the price tag the draft was made from
     std::string whatIfKey_;                // what whatIfResult_ was computed from (empty: nothing yet)
     WhatIfResult whatIfResult_;
-    bool sceneInquired_ = false;           // the scene causal-day1: 「聞き込み」 was accepted
+    bool sceneInquired_ = false;
+    bool sceneFlyerSent_ = false;          // the scene flyer-week: the flyer was accepted           // the scene causal-day1: 「聞き込み」 was accepted
 };
 
 }  // namespace
 
 std::vector<std::string> uiSceneNames() {
-    return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2", "markdown-week"};
+    return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2", "markdown-week", "flyer-week"};
 }
 
 std::unique_ptr<UiApp> makeUiApp(const UiAppConfig& config, std::string& error) {

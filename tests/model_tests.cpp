@@ -87,6 +87,16 @@ TEST_CASE("testEffectForms") {
     CHECK(sm::sourceKey(price, "u_002", "c_1") == "price.ratio[u_002]");
     CHECK(sm::sourceKey(season, "", "c_noodle") == "cal.month_season[c_noodle]");
     CHECK(sm::sourceKey(rain, "u_002", "c_1") == "weather.rain");
+    // "[d]" is the district of a visit (tasks/m1-flyer); without one it is left empty, as "[p]" and "[c]" are.
+    sm::EffectDef flyer = makeEffect("eff_flyer_visit", "visit_rate", "flyer.reach[d]", "linear");
+    CHECK(sm::sourceKey(flyer, "", "", "d_east") == "flyer.reach[d_east]");
+    CHECK(sm::sourceKey(flyer, "", "") == "flyer.reach[]");
+    sm::GameData reach;
+    reach.effects = {flyer};
+    const sm::Coefs flyerCoef = {{"eff_flyer_visit", 0.25}};
+    const sm::Causes reached = {{"flyer.reach[d_east]", 1.0}};
+    CHECK(sm::targetSum(reach, flyerCoef, reached, "visit_rate", "f1", "", "", 0, "d_east") == 0.25);
+    CHECK(sm::targetSum(reach, flyerCoef, reached, "visit_rate", "f1", "", "", 0, "d_west") == 0.0);
 
     // targetSum: the effects of the target in scope only; a missing coefficient or a missing cause is 0.
     sm::GameData data;
