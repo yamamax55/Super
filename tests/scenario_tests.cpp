@@ -4,6 +4,7 @@
 
 #include <string>
 
+#include "sim/autoplay.h"
 #include "sim/public.h"
 #include "test_paths.h"
 
@@ -14,6 +15,11 @@ const GameData& scenarioData() {
     static DataResult loaded = loadGameData(test::assetsDir());
     REQUIRE_MESSAGE(loaded.ok(), (loaded.problems.empty() ? std::string() : loaded.problems.front()));
     return loaded.data;
+}
+// A day with the morning's automatic orders (a game that never orders runs out of goods and then of cash).
+void day(Game& g) {
+    autoMorning(g, true, 3);
+    advance(g, AdvanceMode::OneDay);
 }
 int noticesWith(const Game& g, const std::string& text) {
     int n = 0;
@@ -29,15 +35,15 @@ TEST_CASE("testScenarioEnd") {
 
     // (a) April closes on the morning of day 30 (May 1): one result, one notice, and the game goes on; nothing before it.
     auto g = newGame(data, 3);
-    for (int i = 0; i < 29; ++i) advance(*g, AdvanceMode::OneDay);
+    for (int i = 0; i < 29; ++i) day(*g);
     CHECK(monthResults(*g).empty());
-    advance(*g, AdvanceMode::OneDay);
+    day(*g);
     const std::vector<MonthResult> results = monthResults(*g);
     REQUIRE(results.size() == 1u);
     CHECK(results[0].month == 4);
     CHECK(noticesWith(*g, "4月の目標") == 1);
     CHECK(gameEnd(*g) == GameEnd::None);
-    advance(*g, AdvanceMode::OneDay);
+    day(*g);
     CHECK(noticesWith(*g, "4月の目標") == 1);   // once
     CHECK(monthSoFar(*g).totals.days == 1);     // May so far
 
@@ -47,11 +53,11 @@ TEST_CASE("testScenarioEnd") {
     for (const bool reach : {true, false}) {
         GameData set = data;
         auto run = newGame(data, 3);   // the same game, to learn the cash at the close (the target does not move the world)
-        for (int i = 0; i < 30; ++i) advance(*run, AdvanceMode::OneDay);
+        for (int i = 0; i < 30; ++i) day(*run);
         const Yen cash = visibleStore(*run).cash;
         set.scenario.targetCash = reach ? cash : cash + 1;
         auto s = newGame(set, 3);
-        for (int i = 0; i < 30; ++i) advance(*s, AdvanceMode::OneDay);
+        for (int i = 0; i < 30; ++i) day(*s);
         CHECK(visibleStore(*s).gameOver);
         CHECK(gameEnd(*s) == (reach ? GameEnd::Won : GameEnd::Lost));
         CHECK(advance(*s, AdvanceMode::OneDay) == 0);
