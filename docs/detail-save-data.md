@@ -35,12 +35,12 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 | `assets/products.json` | `products[]`：id・jan・name・maker・size・category・basePrice・costRate・shelfLifeDays・supplier・q（1人の個数）・baseUtility・keyItem（値段の印象に使う主な品）・secPerUnit；`substitutes[]`・`boughtWith[]`（[id, id, weight]） | `tools/import_products.py` が `assets-src/products.csv` と `assets-src/product-links.csv` から |
 | `assets/store.json` | 店の型・売り場・棚の枠・仕入れ先（leadDays・minQty・priceIndex）・従業員（maxHoursPerDay）・レジの serviceMin・maxWaitMin・`u0[c]`・チラシの単価と品の上限（20）・光熱費・家賃・命令の範囲（値札の比 0.3〜3、カテゴリの % 50〜200、見切り 0〜90%、実験 7〜56 日・同時に 3 つ）・`wasteWarnRate`（0.15） | 手で |
 | `assets/store-layout.json` | 文字の並びの格子と、文字→棚・売り場の対応表（画面の詳細設計 U-12） | 手で |
-| `assets/town.json` | 地区・客層・世帯数 `H[s][d]`・`baseVisit[s][b]`・`baseCategory[s][c]`・`baseWaitTolerance[s]`・`priceSens[s]`・`distCoef[s]`・`A_out`・店（自店と競合）の位置と `baseAttraction`・競合の値段の指数 | `tools/build_town.py` が `assets-src/competitors.csv` と統計から |
+| `assets/town.json` | 地区・客層・世帯数 `H[s][d]`・`baseVisit[s][b]`・`baseCategory[s][c]`・`baseWaitTolerance[s]`・`priceSens[s]`・`distCoef[s]`（m3-compete で入れた）・`A_out`・店（自店と競合）の位置と `baseAttraction`・競合の値段の指数 | `tools/build_town.py` が `assets-src/competitors.csv` と統計から |
 | `assets/effects.json` | 効果の行（世界モデル §3.2・§8） | 手で |
 | `assets/calendar.json` | 開始の年の祝日の表・給料日の決まり・カテゴリの季節の型（月ごとの値）・天気の平年（月ごとの雨の日の率・最高気温の平均と標準偏差） | `tools/build_calendar.py` が家計調査と気象庁の CSV から |
 | `assets/events.json` | 出来事・隠れた原因 | 手で |
 | `assets/scenarios.json` | シナリオ：開始の日・資金・地区の選び・目標・導きの札・隠れた原因の選び | 手で |
-| `assets/competitors.json` | 競合の店（m1-compprice）：id・name・strategy・note・distanceKm・priceIndex・categories（扱うカテゴリ、空は全部）・categoryIndex（カテゴリの指数）。M1 は値段の表を作るだけで、来店の式には入れない。指紋に入る | `assets-src/competitors.csv` から手で（GLM の作業員） |
+| `assets/competitors.json` | 競合の店（m1-compprice）：id・name・strategy・note・distanceKm・priceIndex・categories（扱うカテゴリ、空は全部）・categoryIndex（カテゴリの指数）。m3-compete で districtKm（地区ごとの距離）と baseAttraction（来店の取り合いの重み）を足した。指紋に入る | `assets-src/competitors.csv` から手で（GLM の作業員） |
 | `assets/guide-terms.json` | 事典の用語（語・読み・説明・関連の項目）と、画面に出さない語の一覧（画面の詳細設計 U-16・U-25） | 手で |
 | `assets/data-sources.json` | 出典：統計の名・表の ID（e-Stat の `statsDataId`）・取った日・利用規約の名・URL・どのファイルのどの欄に使ったか | `tools/` が書く |
 

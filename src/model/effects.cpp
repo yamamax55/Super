@@ -38,17 +38,18 @@ bool effectInScope(const EffectDef& e, const std::string& segment, const std::st
 }
 
 std::string sourceKey(const EffectDef& e, const std::string& productId, const std::string& categoryId,
-                      const std::string& districtId) {
+                      const std::string& districtId, const std::string& competitorId) {
     std::string key = e.source;
     replaceAll(key, "[p]", "[" + productId + "]");
     replaceAll(key, "[c]", "[" + categoryId + "]");
     replaceAll(key, "[d]", "[" + districtId + "]");
+    replaceAll(key, "[k]", "[" + competitorId + "]");
     return key;
 }
 
 double targetSum(const GameData& data, const Coefs& coefs, const Causes& causes, const std::string& target,
                  const std::string& segment, const std::string& category, const std::string& productId, int band,
-                 const std::string& districtId) {
+                 const std::string& districtId, const std::string& competitorId) {
     // The segment's price sensitivity (B1): 1 for no segment or one not listed.
     double priceSens = 1.0;
     for (const SegmentDef& s : data.segments) {
@@ -58,7 +59,7 @@ double targetSum(const GameData& data, const Coefs& coefs, const Causes& causes,
     for (const EffectDef& e : data.effects) {   // id order: the loader sorts the table by id
         if (e.target != target || !effectInScope(e, segment, category, band)) continue;
         const auto coef = coefs.find(e.id);
-        const auto x = causes.find(sourceKey(e, productId, category, districtId));
+        const auto x = causes.find(sourceKey(e, productId, category, districtId, competitorId));
         const double term = effectValue(e, coef != coefs.end() ? coef->second : 0.0, x != causes.end() ? x->second : 0.0);
         sum += e.segmentScale == "priceSens" ? priceSens * term : term;
     }

@@ -13,7 +13,9 @@ double bandHours(const StoreDef& store, int band);   // morning [open,12:00), af
 std::string hoursCause(int band);
 // Expected visitors of the segment from the district in the band: households * exp(base + visit effects) * hours * share,
 // hours: the cause hoursCause(band) when the table has it, else the store's,
-// share = exp(A_self) / (exp(A_self) + exp(outside)), A_self = baseAttraction + store_attraction effects.
+// share = exp(A_self) / (exp(A_self) + the sum over k of exp(A_k) + homeWeight), A_self = baseAttraction + store_attraction effects,
+// exp(A_k) = competitorStartWeight x exp(comp_attraction effects of k) (tasks/m3-compete). With every comp_attraction cause at
+// 0 (no move, or not in the causes) the denominator is exp(A_self) + exp(outsideAttraction), as before the competitors.
 double expectedVisits(const GameData& data, const Coefs& coefs, const Causes& causes, const std::string& segment,
                       const std::string& district, int band);
 // The probability that a visitor of the segment buys in the category: min(0.95, exp(base + category effects)).

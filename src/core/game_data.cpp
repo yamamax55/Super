@@ -26,8 +26,8 @@ using nlohmann::json;
 // The files of the game data, in name order (the fingerprint follows this order).
 constexpr const char* const kFiles[] = {"calendar.json", "competitors.json", "effects.json", "products.json", "scenarios.json", "store.json",
                                         "town.json"};
-constexpr const char* const kTargets[] = {"category_rate", "markdown_scale", "reputation_delta", "store_attraction", "utility",
-                                           "visit_rate", "wait_tolerance"};
+constexpr const char* const kTargets[] = {"category_rate", "comp_attraction", "markdown_scale", "reputation_delta",
+                                           "store_attraction", "utility", "visit_rate", "wait_tolerance"};
 constexpr const char* const kForms[] = {"linear", "log", "saturate", "threshold"};
 
 std::string hex16(std::uint64_t value) {
@@ -234,6 +234,7 @@ void readTown(const json& doc, GameData& data) {
         segment.label = getText(row, "label", place);
         segment.priceSens = getNumber(row, "priceSens", place);
         segment.baseWaitTolerance = getNumber(row, "baseWaitTolerance", place);
+        segment.distCoef = getNumber(row, "distCoef", place);
         const std::string visitPlace = fieldAt(place, "baseVisit");
         const json& visit = field(row, "baseVisit", place);
         if (!visit.is_array() || visit.size() != 3) fail(visitPlace + " is not an array of 3 numbers");
@@ -302,6 +303,11 @@ void readCompetitors(const json& doc, GameData& data) {
         competitor.note = getText(row, "note", place);
         competitor.distanceKm = getNumber(row, "distanceKm", place);
         competitor.priceIndex = getNumber(row, "priceIndex", place);
+        competitor.baseAttraction = getNumber(row, "baseAttraction", place);
+        const json& km = field(row, "districtKm", place);
+        if (!km.is_object()) fail(fieldAt(place, "districtKm") + " is not an object");
+        for (auto it = km.begin(); it != km.end(); ++it)
+            competitor.districtKm[it.key()] = asNumber(it.value(), fieldAt(fieldAt(place, "districtKm"), it.key()));
         competitor.categories = asTexts(field(row, "categories", place), fieldAt(place, "categories"));
         const json& index = field(row, "categoryIndex", place);
         if (!index.is_object()) fail(fieldAt(place, "categoryIndex") + " is not an object");
@@ -482,6 +488,7 @@ std::vector<std::string> collectProblems(const GameData& data) {
     }
     checkIds("effects", data.effects, problems);
     for (const std::string& problem : competitorProblems(data.competitors, data.categories)) problems.push_back(problem);
+    for (const std::string& problem : competitorShareProblems(data)) problems.push_back(problem);
     return problems;
 }
 

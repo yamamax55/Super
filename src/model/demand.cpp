@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/competitors.h"
+
 namespace sm {
 
 namespace {
@@ -49,7 +51,13 @@ double expectedVisits(const GameData& data, const Coefs& coefs, const Causes& ca
     const double rate = seg->baseVisit[band] + targetSum(data, coefs, causes, "visit_rate", segment, "", "", band, district);
     const double self = std::exp(data.store.baseAttraction
                                  + targetSum(data, coefs, causes, "store_attraction", segment, "", "", kNoBand));
-    const double share = self / (self + std::exp(data.store.outsideAttraction));
+    // The other choices (tasks/m3-compete): each competitor by its distance and price move, and staying home.
+    double others = homeWeight(data, *seg, district);
+    for (const CompetitorDef& competitor : data.competitors) {   // id order
+        others += competitorStartWeight(competitor, *seg, district)
+                * std::exp(targetSum(data, coefs, causes, "comp_attraction", segment, "", "", kNoBand, "", competitor.id));
+    }
+    const double share = self / (self + others);
     return homes * std::exp(rate) * hours * share;
 }
 

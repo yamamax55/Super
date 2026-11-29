@@ -37,6 +37,23 @@ TEST_CASE("testDataValidationCollectsAll") {
         REQUIRE(rivalProblems.size() == 1u);
         CHECK(lists(rivalProblems, "competitor \"" + rivals.competitors.front().id + "\": priceIndex is 0 or less"));
 
+        // The competitors in the choice of store (tasks/m3-compete): a distance for every district, a distCoef of 0 or more,
+        // and room left for staying home.
+        sm::GameData far = result.data;
+        far.competitors.back().districtKm.erase(far.districts.front().id);   // c05 is light: 0 km leaves room at home
+        std::vector<std::string> farProblems = sm::validateGameData(far);
+        REQUIRE(farProblems.size() == 1u);
+        CHECK(lists(farProblems, "competitor \"" + far.competitors.back().id + "\": no distance from district \""
+                                 + far.districts.front().id + "\""));
+        far = result.data;
+        far.segments.front().distCoef = -1.0;   // the competitors weigh more as well: at least the distCoef line
+        CHECK(lists(sm::validateGameData(far), "segment \"" + far.segments.front().id + "\": distCoef must be 0 or more"));
+        far = result.data;
+        far.store.outsideAttraction = -3.0;     // less than the competitors alone weigh: nothing left for staying home
+        farProblems = sm::validateGameData(far);
+        CHECK(lists(farProblems, "segment \"" + far.segments.front().id + "\" in district \"" + far.districts.front().id
+                                 + "\": the competitors leave nothing to staying home (outsideAttraction)"));
+
         // The store's start must pass the checks of a save of it (m1-staff reviews P2): a time off the 15-minute steps and
         // registers the staff cannot work (all of them in every band) are two problems.
         sm::GameData shifted = result.data;
