@@ -17,6 +17,8 @@ bool lotBefore(const Lot& a, const Lot& b) {
 
 }  // namespace
 
+bool onShelf(const WorldState& w, const std::string& productId) { return w.offShelf.count(productId) == 0; }
+
 int stockOf(const WorldState& w, const std::string& productId) {
     int qty = 0;
     for (const Lot& lot : w.lots)

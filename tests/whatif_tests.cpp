@@ -229,6 +229,14 @@ TEST_CASE("testWhatIfDeterministic") {
     CHECK(sameResult(sm::whatIfPrice(data, beliefs, latest, seed, productId, basePrice, basePrice * 2), up));
     CHECK_FALSE(sameResult(sm::whatIfPrice(data, beliefs, older, seed, productId, basePrice, basePrice * 2), up));
 
+    // G (m1-assort review, 10 x 2 = 20): the products off the shelf take no share. A neighbour off the shelf: the product sells
+    // more; the product itself off the shelf: it sells nothing.
+    const std::string neighbour = data.products[1].id;
+    REQUIRE(data.products[1].category == data.products.front().category);
+    const sm::WhatIfResult fewer = sm::whatIfPrice(data, beliefs, log, seed, productId, basePrice, basePrice * 2, {neighbour});
+    CHECK(fewer.unitsNow.p50 > up.unitsNow.p50);
+    CHECK(sm::whatIfPrice(data, beliefs, log, seed, productId, basePrice, basePrice * 2, {productId}).unitsNow.p90 == 0.0);
+
     // A price twice as high sells less at every band (the prior of the price effect is negative, so every set sells less); a
     // price half as high sells more. The bands are in order.
     CHECK(up.unitsNew.p10 < up.unitsNow.p10);

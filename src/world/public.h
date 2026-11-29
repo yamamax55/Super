@@ -2,6 +2,7 @@
 // What the player may see of the store (docs/detail-world-model.md section 1; docs/detail-ui.md U0 U-01). belief/ and ui/
 // include this header and never world/state.h or world/true_params.h. No true coefficient, hidden cause or expected value here.
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include "core/game_data.h"
@@ -32,6 +33,7 @@ struct VisibleStore {
     std::map<std::string, double> shelfGaps;   // categoryId -> yesterday's shelf gap above 0 (observed as shelf.gap[c])
     std::map<std::string, int> markdown;       // categoryId -> the markdown before closing, 1..90 % (tasks/m1-markdown)
     Flyer flyerNow, flyerNext;                 // this week's flyer and the one planned for next Monday (tasks/m1-flyer)
+    std::set<std::string> offShelf;            // the products taken off the shelf (tasks/m1-assort)
     int staffCount = 0, maxHoursPerDay = 0;
     bool gameOver = false;
 };

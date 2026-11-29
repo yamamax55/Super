@@ -92,7 +92,7 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 
 | 欄 | 中身 | 区分 |
 |---|---|---|
-| `store` | 資金・評判・営業の時間・品揃え（棚の枠 → 商品）・値札・見切りの率・人の配置（日の予定）・借入 | ① |
+| `store` | 資金・評判・営業の時間・品揃え（棚の枠 → 商品。m1-assort の実装は `world.offShelf`：棚から外した商品の ID の並び。読み手は知らない商品と、枠を超えるカテゴリを拒む）・値札・見切りの率・人の配置（日の予定）・借入 | ① |
 | `lots` | 在庫のロット（productId・qty・receivedDay・expiryDay・unitCost）。productId、receivedDay の順 | ① |
 | `orders` | 発注の残り（orderNo の順） | ① |
 | `plans` | 予約された施策（値札・チラシ・品揃え・人の配置。適用の日の順） | ① |

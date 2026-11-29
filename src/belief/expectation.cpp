@@ -1,5 +1,5 @@
 // The expected units of one product in one day (docs/detail-world-model.md section 4.4): the formula of the unit explanation of
-// belief/why.cpp (expectedUnits), with every product of the category taken as on the shelf.
+// belief/why.cpp (expectedUnits), with the products of the category not in offShelf taken as on the shelf and in stock.
 #include "belief/expectation.h"
 
 #include <array>
@@ -25,13 +25,14 @@ std::array<double, kBands> visitsByBand(const GameData& data, const Coefs& coefs
 
 }  // namespace
 
-double expectedProductUnits(const GameData& data, const Coefs& coefs, const Causes& causes, const std::string& productId) {
+double expectedProductUnits(const GameData& data, const Coefs& coefs, const Causes& causes, const std::string& productId,
+                            const std::set<std::string>& offShelf) {
     const ProductDef* product = data.product(productId);
     if (product == nullptr) return 0.0;
-    // The shelf is taken as full: every product of the category is on it.
+    // Every product of the category on the shelf is taken as in stock.
     std::map<std::string, bool> inStock;
     for (const ProductDef& p : data.products) {
-        if (p.category == product->category) inStock[p.id] = true;
+        if (p.category == product->category) inStock[p.id] = offShelf.count(p.id) == 0;
     }
     double units = 0.0;
     for (const SegmentDef& segment : data.segments) {   // id order

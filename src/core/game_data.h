@@ -23,8 +23,10 @@ struct ProductDef {
     std::string supplier;
     double unitsPerBuyer = 1.0;   // q
     double baseUtility = 0.0;
+    bool startShelved = true;     // on the shelf at the start (tasks/m1-assort)
 };
-struct CategoryDef { std::string id, label; double u0 = 0.0; double secPerUnit = 0.0; };   // u0: the "do not buy" utility; secPerUnit: seconds to stock one unit
+// u0: the "do not buy" utility; secPerUnit: seconds to stock one unit; slots: the most products on its shelf (tasks/m1-assort)
+struct CategoryDef { std::string id, label; double u0 = 0.0; double secPerUnit = 0.0; int slots = 1; };
 struct SupplierDef { std::string id, label; int leadDays = 1; int minQty = 1; };
 struct SegmentDef {
     std::string id, label;

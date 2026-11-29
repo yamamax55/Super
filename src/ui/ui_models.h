@@ -59,7 +59,11 @@ struct ProductRow {
     int soldYesterday = 0;                // units sold on the latest recorded day, all bands
     bool recorded = false;
     bool stockoutYesterday = false;       // it was out of stock in some band that day
+    bool shelved = true;                  // on its category's shelf (tasks/m1-assort)
 };
+// The products of the category on its shelf, and its slots (tasks/m1-assort); 0 and 0 for an unknown category.
+struct ShelfUse { int used = 0, slots = 0; };
+ShelfUse shelfUse(const GameData& data, const VisibleStore& store, const std::string& categoryId);
 // In product id order. categoryId: only the products of that category (empty: every product).
 std::vector<ProductRow> productRows(const GameData& data, const VisibleStore& store, const ObsLog& obs,
                                     const std::string& categoryId);
@@ -74,8 +78,10 @@ struct OrderRow {
     int inbound = 0;                      // units ordered and not arrived yet
     int suggest = 0;                      // the suggested order (0: none), a multiple of minQty
     bool stockoutYesterday = false;
+    bool shelved = true;                  // on its category's shelf (tasks/m1-assort)
 };
-// Out-of-stock products first, then the empty shelves, then the largest suggestion, then the product id (detail-ui.md U2.4).
+// Out-of-stock products first, then the empty shelves, then the largest suggestion, then the product id (detail-ui.md U2.4);
+// the products off the shelf last (tasks/m1-assort).
 // suggest (detail-ui.md U-18): the mean units sold over the latest recorded days (at most 7) x (leadDays + 1) - stock -
 // inbound, at least 0, rounded up to a multiple of minQty. It is 0 until the log has a day.
 std::vector<OrderRow> orderRows(const GameData& data, const VisibleStore& store, const ObsLog& obs);

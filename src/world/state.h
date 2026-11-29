@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include "core/game_data.h"
@@ -31,10 +32,14 @@ struct WorldState {
     std::map<std::string, double> shelfGapPrev;        // categoryId -> yesterday's shelf gap (0..1), only those above 0
     std::map<std::string, int> markdown;               // categoryId -> the markdown before closing, 1..90 % (tasks/m1-markdown)
     Flyer flyerNow, flyerNext;                         // this week's flyer and next Monday's (tasks/m1-flyer)
+    // The products taken off the shelf (tasks/m1-assort): none of them is chosen or marked down; their lots stay until they
+    // expire. Empty: every product is on the shelf.
+    std::set<std::string> offShelf;
     bool gameOver = false;
 };
 
 int stockOf(const WorldState& w, const std::string& productId);
+bool onShelf(const WorldState& w, const std::string& productId);   // not taken off the shelf (tasks/m1-assort)
 // Morning step 1: the orders arriving today become lots (expiryDay = day + shelfLife, or INT_MAX for 0), in orderNo order.
 void receiveOrders(const GameData& data, WorldState& w);
 // Morning step 2: lots with expiryDay < day are discarded. Returns the discarded units and their cost per product.

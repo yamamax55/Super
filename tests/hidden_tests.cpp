@@ -108,9 +108,9 @@ TEST_CASE("testHiddenEventsDeterministic") {
     REQUIRE(chance != nullptr);
     REQUIRE(fixed->from == 40);
     REQUIRE(fixed->to == 70);
-    std::vector<std::string> chilled;   // the products are in id order
+    std::vector<std::string> chilled;   // the products are in id order; on the shelf at the start (m1-assort review)
     for (const ProductDef& p : loaded.data.products) {
-        if (p.category == "chilled") chilled.push_back(p.id);
+        if (p.category == "chilled" && p.startShelved) chilled.push_back(p.id);
     }
     std::vector<std::string> candidates = chance->products;
     std::sort(candidates.begin(), candidates.end());

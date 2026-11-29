@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <sstream>
 
 #include "core/rng.h"
@@ -21,7 +22,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 9;   // docs/versions.md (9: the first morning's guidance, tasks/m1-guide)
+constexpr int kSaveVersion = 10;   // docs/versions.md (10: the products off the shelf, tasks/m1-assort)
 
 class Game {
 public:
@@ -57,6 +58,10 @@ void initialStock(Game& g) {
     // The opening shelf: about three days of each product, bought at cost before day 0 (not charged), as lots received on day 0.
     for (const auto& p : g.data.products) {
         g.world.prices[p.id] = p.basePrice;
+        if (!p.startShelved) {   // off the shelf at the start, with no stock (tasks/m1-assort)
+            g.world.offShelf.insert(p.id);
+            continue;
+        }
         Lot lot;
         lot.productId = p.id;
         lot.qty = p.shelfLifeDays == 1 ? 10 : 30;
@@ -105,6 +110,13 @@ std::vector<std::string> revealedEffects(const Game& g) {
     return ids;
 }
 void refreshBeliefs(Game& g) { g.beliefs = beliefsFrom(g.data, revealedEffects(g), g.adopted); }
+
+// The products of the category on the shelf (tasks/m1-assort).
+int shelvedIn(const GameData& data, const WorldState& w, const std::string& categoryId) {
+    int count = 0;
+    for (const ProductDef& p : data.products) count += p.category == categoryId && onShelf(w, p.id) ? 1 : 0;
+    return count;
+}
 
 const ExperimentPlan* runningExperiment(const Game& g) {
     for (const auto& e : g.experiments)
@@ -158,7 +170,8 @@ json saveBody(const Game& g) {
                   {"nextOrderNo", w.nextOrderNo}, {"stockoutBandsPrev", w.stockoutBandsPrev}, {"gameOver", w.gameOver},
                   {"openMinute", w.openMinute}, {"closeMinute", w.closeMinute}, {"registers", w.registers},
                   {"stockers", w.stockers}, {"shelfGapPrev", w.shelfGapPrev},
-                  {"markdown", w.markdown}, {"flyerNow", flyerJson(w.flyerNow)}, {"flyerNext", flyerJson(w.flyerNext)}};
+                  {"markdown", w.markdown}, {"flyerNow", flyerJson(w.flyerNow)}, {"flyerNext", flyerJson(w.flyerNext)},
+                  {"offShelf", w.offShelf}};
     json lots = json::array();
     for (const auto& l : w.lots) lots.push_back({l.productId, l.qty, l.receivedDay, l.expiryDay, l.unitCost});
     j["lots"] = lots;
@@ -314,6 +327,7 @@ VisibleStore visibleStore(const Game& g) {
     v.markdown = g.world.markdown;
     v.flyerNow = g.world.flyerNow.on(g.world.day) ? g.world.flyerNow : Flyer{};
     v.flyerNext = g.world.flyerNext;
+    v.offShelf = g.world.offShelf;
     v.staffCount = g.data.store.staffCount;
     v.maxHoursPerDay = g.data.store.maxHoursPerDay;
     return v;
@@ -449,6 +463,7 @@ CommandReceipt setFlyer(Game& g, const FlyerPlan& plan) {
         if (!p) return refuse(CommandError::Unknown);
         // The flyer's price would overwrite the price of a running experiment (tasks/m1-sweep B10).
         if (const ExperimentPlan* e = runningExperiment(g); e && e->productId == item.productId) return refuse(CommandError::Locked);
+        if (!onShelf(g.world, item.productId)) return refuse(CommandError::Locked);   // it would not sell (m1-assort review)
         const double ratio = static_cast<double>(item.price) / static_cast<double>(p->basePrice);
         if (item.price < 1 || ratio < g.data.store.minPriceRatio || ratio > g.data.store.maxPriceRatio) return refuse(CommandError::BadValue);
         for (std::size_t k = 0; k < i; ++k)
@@ -477,6 +492,31 @@ CommandReceipt setMarkdown(Game& g, const std::string& categoryId, int percent) 
     return CommandReceipt{true, CommandError::None};
 }
 CommandReceipt setStockers(Game& g, int band, int count) { return setRole(g, false, band, count); }
+
+CommandReceipt setShelved(Game& g, const std::string& productId, bool on) {
+    if (g.world.gameOver) return refuse(CommandError::Locked);
+    if (g.world.phase != 0) return refuse(CommandError::NotMorning);
+    const ProductDef* p = g.data.product(productId);
+    if (!p) return refuse(CommandError::Unknown);
+    if (onShelf(g.world, productId) == on) return CommandReceipt{true, CommandError::None};   // already so: nothing changes
+    if (on) {
+        const CategoryDef* category = g.data.category(p->category);
+        if (!category || shelvedIn(g.data, g.world, p->category) >= category->slots) return refuse(CommandError::NoRoom);
+        g.world.offShelf.erase(productId);
+    } else {
+        // Its sales are the experiment's data: off the shelf they would read as no demand.
+        if (const ExperimentPlan* e = runningExperiment(g); e && e->productId == productId) return refuse(CommandError::Locked);
+        // A product on this week's or next week's flyer stays: the flyer is paid for it (m1-assort reviews).
+        const auto onFlyer = [&productId](const Flyer& flyer) {
+            for (const FlyerItem& item : flyer.items)
+                if (item.productId == productId) return true;
+            return false;
+        };
+        if ((g.world.flyerNow.on(g.world.day) && onFlyer(g.world.flyerNow)) || onFlyer(g.world.flyerNext)) return refuse(CommandError::Locked);
+        g.world.offShelf.insert(productId);
+    }
+    return CommandReceipt{true, CommandError::None};
+}
 
 int advance(Game& g, AdvanceMode mode) {
     int days = 0;
@@ -563,6 +603,15 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         g->world.stockers = w.at("stockers").get<std::array<int, 3>>();
         g->world.shelfGapPrev = w.at("shelfGapPrev").get<std::map<std::string, double>>();
         g->world.markdown = w.at("markdown").get<std::map<std::string, int>>();
+        // The products off the shelf (tasks/m1-assort): known ones only, and no category holding more than its slots.
+        g->world.offShelf = w.at("offShelf").get<std::set<std::string>>();
+        bool shelvesFit = true;
+        for (const std::string& id : g->world.offShelf) shelvesFit = shelvesFit && data.product(id);
+        for (const CategoryDef& category : data.categories) shelvesFit = shelvesFit && shelvedIn(data, g->world, category.id) <= category.slots;
+        if (!shelvesFit) {
+            error = "保存の品揃えが正しくありません";
+            return nullptr;
+        }
         if (!flyerFrom(data, w.at("flyerNow"), g->world.flyerNow) || !flyerFrom(data, w.at("flyerNext"), g->world.flyerNext)) {
             error = "保存のチラシが正しくありません";
             return nullptr;
@@ -705,6 +754,7 @@ CommandReceipt startExperiment(Game& g, ExperimentPlan plan) {
         return false;
     };
     if (onFlyer(g.world.flyerNow) || onFlyer(g.world.flyerNext)) return refuse(CommandError::Locked);
+    if (!onShelf(g.world, p->id)) return refuse(CommandError::Locked);   // nothing to sell in it (tasks/m1-assort)
     plan.id = "exp" + std::to_string(g.experiments.size() + 1);
     plan.basePrice = g.world.prices.count(p->id) ? g.world.prices.at(p->id) : p->basePrice;
     plan.startDay = g.world.day;

@@ -144,7 +144,8 @@ void readCatalog(const json& doc, GameData& data) {
         const json& row = categories.at(i);
         const std::string place = itemAt("categories", i);
         part.categories.push_back(
-            CategoryDef{getText(row, "id", place), getText(row, "label", place), getNumber(row, "u0", place), getNumber(row, "secPerUnit", place)});
+            CategoryDef{getText(row, "id", place), getText(row, "label", place), getNumber(row, "u0", place), getNumber(row, "secPerUnit", place),
+                        static_cast<int>(getInteger(row, "slots", place))});
     }
     const json& suppliers = getTable(doc, "suppliers", "products.json");
     for (std::size_t i = 0; i < suppliers.size(); ++i) {
@@ -174,6 +175,7 @@ void readCatalog(const json& doc, GameData& data) {
         product.supplier = getText(row, "supplier", place);
         product.unitsPerBuyer = getNumber(row, "unitsPerBuyer", place);
         product.baseUtility = getNumber(row, "baseUtility", place);
+        if (const json* shelved = opt(row, "startShelved")) product.startShelved = asFlag(*shelved, fieldAt(place, "startShelved"));
         part.products.push_back(std::move(product));
     }
     sortById(part.categories);
@@ -366,6 +368,12 @@ std::vector<std::string> collectProblems(const GameData& data) {
     for (const CategoryDef& category : data.categories) {
         if (!(category.secPerUnit >= 0.0)) {
             problems.push_back("category " + quoted(category.id) + ": secPerUnit must be 0 or more " + counted(category.secPerUnit));
+        }
+        int shelved = 0;   // the products on its shelf at the start (tasks/m1-assort)
+        for (const ProductDef& product : data.products) shelved += product.category == category.id && product.startShelved ? 1 : 0;
+        if (category.slots < 1) problems.push_back("category " + quoted(category.id) + ": slots must be 1 or more " + counted(category.slots));
+        else if (shelved > category.slots) {
+            problems.push_back("category " + quoted(category.id) + ": more products start on the shelf than its slots " + counted(shelved));
         }
     }
     for (const SupplierDef& supplier : data.suppliers) {

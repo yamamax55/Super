@@ -5,6 +5,6 @@
 #include "sim/public.h"
 
 namespace sm {
-// Orders each product up to about (lead days + 2) days of its last 7 days' sales (at least 3 a day), in product id order.
+// Orders each product on the shelf (tasks/m1-assort) up to about (lead days + 2) days of its last 7 days' sales (at least 3 a day), in product id order.
 void autoMorning(Game& game, bool randomPrices, std::uint64_t seed);
 }

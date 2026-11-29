@@ -13,6 +13,7 @@ void autoMorning(Game& game, bool randomPrices, std::uint64_t seed) {
     const VisibleStore store = visibleStore(game);
     const ObsLog& log = observations(game);
     for (const auto& p : data.products) {
+        if (store.offShelf.count(p.id) != 0) continue;   // nothing to sell off the shelf (tasks/m1-assort)
         // The last 7 days' sales over the days on record (fewer than 7 at the start), at least 3 a day.
         int recent = 0;
         for (const auto& d : log.products)

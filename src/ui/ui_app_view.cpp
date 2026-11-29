@@ -231,6 +231,19 @@ public:
                 return true;
             }
             error = "scene markdown-week: the game could not be made";
+        } else if (scene == "assort-day2") {
+            // The second morning after a swap on the vegetables' shelf (tasks/m1-assort): the cabbage off, the leeks on and
+            // ordered on day 0, so that they are in stock; the products window shows the vegetables.
+            startGame(newSceneGame(data_));
+            if (game_) {
+                sceneSwapped_ = setShelved(*game_, "u_001", false).accepted && setShelved(*game_, "u_008", true).accepted
+                             && placeOrder(*game_, "u_008", 40).accepted;
+                autoMorning(*game_, true, beliefSeed(*game_));
+                advance(*game_, AdvanceMode::OneDay);
+                productsCategory_ = "vegetable";
+                return true;
+            }
+            error = "scene assort-day2: the game could not be made";
         } else if (scene == "goals-month") {
             // The morning of day 61 (June 1): April and May closed, the goals tab of the books.
             startGame(newSceneGame(data_));
@@ -308,7 +321,8 @@ public:
         const bool markdown = scene == "markdown-week";
         const bool flyer = scene == "flyer-week";
         const bool goals = scene == "goals-month";
-        if (!desk && !month && !causalDay && !result && !staff && !markdown && !flyer && !goals) return problems;
+        const bool assort = scene == "assort-day2";
+        if (!desk && !month && !causalDay && !result && !staff && !markdown && !flyer && !goals && !assort) return problems;
         if (!game_) {
             problems.push_back(scene + ": there is no game");
             return problems;
@@ -321,6 +335,12 @@ public:
             problems.push_back(scene + ": the game is not in the causal mode");
         if (causalDay && !sceneInquired_) problems.push_back("causal-day1: the inquiry was refused");
         if (goals && monthResults(*game_).size() != 2u) problems.push_back("goals-month: April and May are not both closed");
+        if (assort) {
+            const VisibleStore store = visibleStore(*game_);
+            if (!sceneSwapped_) problems.push_back("assort-day2: the swap was refused");
+            if (store.offShelf.count("u_001") == 0 || store.offShelf.count("u_008") != 0 || store.stock.at("u_008") <= 0)
+                problems.push_back("assort-day2: the cabbage is not off or the leeks are not on the shelf with stock");
+        }
         if (flyer) {
             if (!sceneFlyerSent_) problems.push_back("flyer-week: the flyer was refused");
             if (visibleStore(*game_).flyerNow.startDay != 4) problems.push_back("flyer-week: no flyer this week");
@@ -408,6 +428,7 @@ private:
         whatIfResult_ = WhatIfResult{};
         sceneInquired_ = false;
         sceneFlyerSent_ = false;
+        sceneSwapped_ = false;
     }
     void startGame(GamePtr game) {
         game_ = std::move(game);
@@ -955,7 +976,7 @@ private:
             ImGui::SetNextItemWidth(em * 12.0f);
             if (ImGui::BeginCombo("##flyerProduct", product ? product->name.c_str() : "品を選ぶ")) {
                 for (const ProductDef& p : data_.products) {
-                    if (p.category != flyerCategory_) continue;
+                    if (p.category != flyerCategory_ || store.offShelf.count(p.id) != 0) continue;   // on the shelf only (m1-assort)
                     if (ImGui::Selectable((p.name + "##" + p.id).c_str(), product == &p)) {
                         flyerProduct_ = p.id;
                         flyerPrice_ = static_cast<int>(p.basePrice);
@@ -1131,14 +1152,22 @@ private:
                 ImGui::PopID();
                 ImGui::SameLine();
                 ImGui::TextDisabled("昨日 見切りで %d 個", markdownSoldLastDay(data_, obs, picked->id));
+                // The category's shelf (tasks/m1-assort): a product goes on only while a slot is free.
+                const ShelfUse use = shelfUse(data_, store, picked->id);
+                ImGui::Text("棚の枠 %d のうち %d を使用", use.slots, use.used);
+                if (use.used >= use.slots) {
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("（空きなし。置くには先に外す）");
+                }
             }
+            const bool shelfFull = picked != nullptr && shelfUse(data_, store, picked->id).used >= picked->slots;
 
             // The table fills the window above its last line, the answer to the last command.
             const ImVec2 avail = ImGui::GetContentRegionAvail();
             const float tableHeight = (std::max)(kMinTableHeight, avail.y - ImGui::GetTextLineHeightWithSpacing());
             const ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV
                                         | ImGuiTableFlags_ScrollY;
-            if (ImGui::BeginTable("products", 8, flags, ImVec2((std::max)(50.0f, avail.x), tableHeight))) {
+            if (ImGui::BeginTable("products", 9, flags, ImVec2((std::max)(50.0f, avail.x), tableHeight))) {
                 ImGui::TableSetupScrollFreeze(0, 1);
                 ImGui::TableSetupColumn("商品", ImGuiTableColumnFlags_WidthStretch);
                 ImGui::TableSetupColumn("基準", ImGuiTableColumnFlags_WidthFixed, em * 3.6f);
@@ -1148,14 +1177,16 @@ private:
                 ImGui::TableSetupColumn("状態", ImGuiTableColumnFlags_WidthFixed, em * 3.8f);
                 ImGui::TableSetupColumn("値段", ImGuiTableColumnFlags_WidthFixed, em * 4.6f);
                 ImGui::TableSetupColumn("決める", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoHeaderLabel, em * 4.6f);
+                ImGui::TableSetupColumn("棚", ImGuiTableColumnFlags_WidthFixed, em * 3.4f);
                 ImGui::TableHeadersRow();
                 const float boxWidth = em * 4.6f - ImGui::GetStyle().CellPadding.x * 2.0f;
                 const ImU32 emptyRow = uiTone(UiTone::RedFaint);
                 for (const ProductRow& row : rows) {
                     ImGui::TableNextRow();
-                    if (row.stock <= 0) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, emptyRow);
+                    if (row.shelved && row.stock <= 0) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, emptyRow);
                     ImGui::TableNextColumn();
-                    ImGui::TextUnformatted(row.name.c_str());
+                    if (row.shelved) ImGui::TextUnformatted(row.name.c_str());
+                    else ImGui::TextDisabled("%s", row.name.c_str());   // off the shelf: muted (detail-ui.md U2.3)
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", row.name.c_str());
                     ImGui::TextDisabled("%s", joined(row.maker, row.size, row.categoryLabel).c_str());
                     ImGui::TableNextColumn();
@@ -1163,14 +1194,17 @@ private:
                     ImGui::TableNextColumn();
                     ImGui::TextUnformatted(yenText(row.price).c_str());
                     ImGui::TableNextColumn();
-                    if (row.stock <= 0) ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Red));
+                    const bool redStock = row.shelved && row.stock <= 0;
+                    if (redStock) ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Red));
                     ImGui::Text("%d", row.stock);
-                    if (row.stock <= 0) ImGui::PopStyleColor();
+                    if (redStock) ImGui::PopStyleColor();
                     ImGui::TableNextColumn();
                     if (row.recorded) ImGui::Text("%d", row.soldYesterday);
                     else ImGui::TextDisabled("－");
                     ImGui::TableNextColumn();
-                    if (row.stockoutYesterday) {
+                    if (!row.shelved) {
+                        ImGui::TextDisabled("%s", "棚に無い");
+                    } else if (row.stockoutYesterday) {
                         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(uiTone(UiTone::Amber)), "欠品中");
                     } else if (row.stock <= 0) {
                         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(uiTone(UiTone::Red)), "在庫0");
@@ -1191,6 +1225,19 @@ private:
                     }
                     ImGui::TableNextColumn();
                     if (ImGui::Button("決める", ImVec2(boxWidth, 0.0f))) sendPrice(row.productId, draft, row.price);
+                    // 置く・外す (tasks/m1-assort). Without a category picked the slots are not shown, so the game answers NoRoom.
+                    ImGui::TableNextColumn();
+                    ImGui::PushID(row.productId.c_str());
+                    const bool cannotPut = !row.shelved && shelfFull;
+                    if (cannotPut) ImGui::BeginDisabled();
+                    if (ImGui::Button(row.shelved ? "外す" : "置く", ImVec2(-FLT_MIN, 0.0f))) {
+                        const CommandReceipt receipt = setShelved(*game_, row.productId, !row.shelved);
+                        productsMessage_ = receipt.accepted ? row.name + (row.shelved ? " を棚から外しました。" : " を棚に置きました。")
+                                                            : commandErrorText(receipt.error);
+                        productsError_ = !receipt.accepted;
+                    }
+                    if (cannotPut) ImGui::EndDisabled();
+                    ImGui::PopID();
                 }
                 ImGui::EndTable();
             }
@@ -1242,13 +1289,15 @@ private:
                     ImGui::TableNextRow();
                     if (row.stockoutYesterday) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, stockoutRow);
                     ImGui::TableNextColumn();
-                    ImGui::TextUnformatted(row.name.c_str());
+                    if (row.shelved) ImGui::TextUnformatted(row.name.c_str());
+                    else ImGui::TextDisabled("%s（棚に無い）", row.name.c_str());   // tasks/m1-assort
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", row.name.c_str());
                     ImGui::TextDisabled("%s", orderDetail(row).c_str());
                     ImGui::TableNextColumn();
-                    if (row.stock <= 0) ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Red));
+                    const bool redStock = row.shelved && row.stock <= 0;
+                    if (redStock) ImGui::PushStyleColor(ImGuiCol_Text, uiTone(UiTone::Red));
                     ImGui::Text("%d", row.stock);
-                    if (row.stock <= 0) ImGui::PopStyleColor();
+                    if (redStock) ImGui::PopStyleColor();
                     ImGui::TableNextColumn();
                     if (row.inbound > 0) ImGui::Text("%d", row.inbound);
                     else ImGui::TextDisabled("－");
@@ -1728,10 +1777,11 @@ private:
                     ImGui::TextDisabled("値段は1円以上で比べられます。");
                 } else {
                     const Beliefs& current = beliefs(*game_);
-                    const std::string key = whatIfProduct_ + "|" + std::to_string(now) + "|" + std::to_string(fresh) + "|"
-                                            + std::to_string(obs.days.size()) + "|" + beliefsKey(current);
+                    std::string key = whatIfProduct_ + "|" + std::to_string(now) + "|" + std::to_string(fresh) + "|"
+                                      + std::to_string(obs.days.size()) + "|" + beliefsKey(current);
+                    for (const std::string& id : store.offShelf) key += "|" + id;   // the shelf changes the answer (m1-assort)
                     if (key != whatIfKey_) {
-                        whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh);
+                        whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh, store.offShelf);
                         whatIfKey_ = key;
                     }
                     const WhatIfModel model = whatIfModel(whatIfResult_);
@@ -1848,6 +1898,7 @@ private:
     WhatIfResult whatIfResult_;
     bool sceneInquired_ = false;           // the scene causal-day1: 「聞き込み」 was accepted
     bool sceneFlyerSent_ = false;          // the scene flyer-week: the flyer was accepted
+    bool sceneSwapped_ = false;            // the scene assort-day2: the swap and the order were accepted
     bool booksMonthFirst_ = false;         // the books window opens on the monthly profit and loss once (the scene game-month)
     bool booksGoalsFirst_ = false;         // the books window opens on the goals once (the scene goals-month)
 };
@@ -1855,7 +1906,8 @@ private:
 }  // namespace
 
 std::vector<std::string> uiSceneNames() {
-    return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2", "markdown-week", "flyer-week", "goals-month"};
+    return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2", "markdown-week", "flyer-week", "goals-month",
+            "assort-day2"};
 }
 
 std::unique_ptr<UiApp> makeUiApp(const UiAppConfig& config, std::string& error) {
