@@ -8,3 +8,4 @@ staff-day2
 markdown-week
 flyer-week
 goals-month
+assort-day2

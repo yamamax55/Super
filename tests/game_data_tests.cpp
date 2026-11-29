@@ -54,6 +54,20 @@ TEST_CASE("testDataValidationCollectsAll") {
         CHECK(problems.size() == 2u);
         CHECK(lists(problems, "store: startRegisters + startStockers must be within 0..staffCount (" + std::to_string(crowded.store.staffCount + 1) + ")"));
 
+        // A category's shelf holds at least one product, and no more start on it than its slots (tasks/m1-assort).
+        sm::GameData shelves = result.data;
+        const std::string firstId = shelves.categories.front().id;
+        const std::string firstPlace = "category \"" + firstId + "\": ";
+        shelves.categories.front().slots = 0;
+        problems = sm::validateGameData(shelves);
+        REQUIRE(problems.size() == 1u);
+        CHECK(lists(problems, firstPlace + "slots must be 1 or more (0)"));
+        shelves = result.data;
+        for (sm::ProductDef& p : shelves.products) if (p.category == firstId) p.startShelved = true;   // 8 on 7 slots
+        problems = sm::validateGameData(shelves);
+        REQUIRE(problems.size() == 1u);
+        CHECK(lists(problems, firstPlace + "more products start on the shelf than its slots (8)"));
+
         // The scenario's length and its goals must not be negative (m1-goals reviews R1, m1-sweep B13).
         sm::GameData scenario = result.data;
         const std::string scenarioProblem = "scenario \"" + scenario.scenario.id + "\": months must be 1 or more and the goals 0 or more";
@@ -81,6 +95,7 @@ TEST_CASE("testDataValidationCollectsAll") {
         sm::GameData data;
         sm::CategoryDef vegetable;
         vegetable.id = "vegetable";
+        vegetable.slots = 2;                    // room for both cabbages
         sm::SupplierDef fresh;
         fresh.id = "s01";
         sm::ProductDef cabbage;

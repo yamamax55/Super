@@ -115,6 +115,7 @@ std::string commandErrorText(CommandError error) {
     case CommandError::NoMoney: return "資金が足りません。";
     case CommandError::Unknown: return "その商品は取り扱っていません。";
     case CommandError::TooLarge: return "人が足りません。";
+    case CommandError::NoRoom: return "棚の枠に空きがありません。先にほかの商品を外してください。";
     }
     return "できませんでした。";
 }
@@ -136,6 +137,7 @@ std::vector<ProductRow> productRows(const GameData& data, const VisibleStore& st
         row.basePrice = product.basePrice;
         row.price = priceOf(store, product.basePrice, product.id);
         row.stock = stockOf(store, product.id);
+        row.shelved = store.offShelf.count(product.id) == 0;
         const auto record = latest.find(product.id);
         if (record != latest.end()) {
             row.recorded = true;
@@ -145,6 +147,16 @@ std::vector<ProductRow> productRows(const GameData& data, const VisibleStore& st
         rows.push_back(row);
     }
     return rows;
+}
+
+ShelfUse shelfUse(const GameData& data, const VisibleStore& store, const std::string& categoryId) {
+    ShelfUse use;
+    const CategoryDef* category = data.category(categoryId);
+    if (!category) return use;
+    use.slots = category->slots;
+    for (const ProductDef& product : data.products)
+        use.used += product.category == categoryId && store.offShelf.count(product.id) == 0 ? 1 : 0;
+    return use;
 }
 
 std::vector<OrderRow> orderRows(const GameData& data, const VisibleStore& store, const ObsLog& obs) {
@@ -177,10 +189,12 @@ std::vector<OrderRow> orderRows(const GameData& data, const VisibleStore& store,
         }
         const auto record = latest.find(product.id);
         if (record != latest.end()) row.stockoutYesterday = anyStockout(*record->second);
+        row.shelved = store.offShelf.count(product.id) == 0;
         rows.push_back(row);
     }
     // The rows are in product id order here; a stable sort keeps that order for equal keys.
     std::stable_sort(rows.begin(), rows.end(), [](const OrderRow& a, const OrderRow& b) {
+        if (a.shelved != b.shelved) return a.shelved;
         if (a.stockoutYesterday != b.stockoutYesterday) return a.stockoutYesterday;
         const bool aEmpty = a.stock <= 0;
         const bool bEmpty = b.stock <= 0;

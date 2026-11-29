@@ -19,7 +19,7 @@ enum class GameMode { Basic, Causal };
 struct GameDeleter { void operator()(Game* game) const; };   // Game is opaque here
 using GamePtr = std::unique_ptr<Game, GameDeleter>;
 enum class AdvanceMode { OneDay, ToWeekEnd, ToNextNotice };
-enum class CommandError { None, NotMorning, Locked, BadValue, TooSmall, NoMoney, Unknown, TooLarge };
+enum class CommandError { None, NotMorning, Locked, BadValue, TooSmall, NoMoney, Unknown, TooLarge, NoRoom };
 struct CommandReceipt { bool accepted = false; CommandError error = CommandError::None; };
 struct Notice { int day = 0; std::string text; bool stop = false; };   // UTF-8
 
@@ -88,6 +88,11 @@ int nextFlyerStart(const Game& game);
 // What a flyer to these districts costs (0 for an unknown one).
 Yen flyerCost(const GameData& data, const std::vector<std::string>& districts);
 CommandReceipt setMarkdown(Game& game, const std::string& categoryId, int percent);
+// Puts the product on its category's shelf or takes it off (tasks/m1-assort). Putting it on a shelf whose slots are all used:
+// NoRoom. The state it already has goes through and changes nothing. Taking off the running experiment's product (causal
+// mode): Locked. An unknown product: Unknown. Morning only. Its lots stay off the shelf until they expire; the orders and the
+// price tag of a product off the shelf are taken as for any other.
+CommandReceipt setShelved(Game& game, const std::string& productId, bool on);
 // Runs whole days (docs/detail-world-model.md section 2.2). Returns the days run. Stops at game over.
 int advance(Game& game, AdvanceMode mode);
 
@@ -99,7 +104,7 @@ std::vector<std::string> causalDataProblems(const GameData& data);
 // 「聞き込み」: once a morning. A hint may reveal a hidden effect (or a decoy) into the beliefs; the result is a notice.
 CommandReceipt inquire(Game& game);
 // Starts a price experiment from today (the plan's id, basePrice and startDay are set here). One at a time; the product's price
-// tag cannot be changed by hand while it runs. A product on this week's or next week's flyer: Locked.
+// tag cannot be changed by hand while it runs. A product on this week's or next week's flyer or off the shelf: Locked.
 CommandReceipt startExperiment(Game& game, ExperimentPlan plan);
 const std::vector<ExperimentPlan>& experiments(const Game& game);   // oldest first
 bool experimentFinished(const Game& game, const std::string& id);

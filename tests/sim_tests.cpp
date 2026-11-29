@@ -70,6 +70,8 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     REQUIRE(setStockers(*a, 1, 1).accepted);
     REQUIRE(setFlyer(*a, FlyerPlan{{FlyerItem{data.products.front().id, data.products.front().basePrice - 10}},
                                    {data.districts.front().id}}).accepted);   // next week's flyer (tasks/m1-flyer)
+    REQUIRE(setShelved(*a, "u_001", false).accepted);   // an assortment other than the start (tasks/m1-assort)
+    REQUIRE(setShelved(*a, "u_008", true).accepted);
     // Units sold at the markdown are on record at the save (markdown review P1: a column of 0 only would not test them).
     bool markedDown = false;
     for (const ProductDay& row : observations(*a).products) markedDown = markedDown || row.markdownSold > 0;
@@ -93,6 +95,8 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     CHECK(visibleStore(*b).stockers[1] == 1);
     CHECK(visibleStore(*b).markdown.at("vegetable") == 30);
     CHECK(visibleStore(*b).flyerNext.items.size() == 1u);
+    CHECK(visibleStore(*b).offShelf.count("u_001") == 1);
+    CHECK(visibleStore(*b).offShelf.count("u_008") == 0);
     playDays(*a, 10, 11);
     playDays(*b, 10, 11);
     CHECK(stateHash(*a) == stateHash(*b));
@@ -270,6 +274,9 @@ TEST_CASE("testSaveRejectsMismatch") {
         // m1-sweep B17: the guidance's marks must be as many as the data's cards, and its closed mark a boolean.
         {"guide-length.json", [](nlohmann::json& j) { j["guide"].push_back(false); }},
         {"guide-type.json", [](nlohmann::json& j) { j["guideClosed"] = 1; }},
+        // tasks/m1-assort: the products off the shelf must be known, and no category may hold more than its slots (8 on 7).
+        {"shelf-unknown.json", [](nlohmann::json& j) { j["world"]["offShelf"].push_back("u_999"); }},
+        {"shelf-over.json", [](nlohmann::json& j) { j["world"]["offShelf"] = nlohmann::json::array(); }},
     };
     for (const Bad& b : bad) {
         const std::string f = rewrittenSave(good, b.edit, b.name);

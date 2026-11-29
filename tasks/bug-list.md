@@ -22,3 +22,4 @@
 | B16 | 2026-11-29 | 廃棄の率の目標が 0.7% のような値だと、ちょうどの値が浮動小数の誤差で未達になる（整数で比べれば直る） | 1×3＝3 | tasks/m1-goals/checks.md R4 | 直した（m1-sweep） |
 | B17 | 2026-11-29 | 導きのデータの検査（未知の open・doneWhen）と、保存の読み手の導きの検査（長さ・型）に E の試験が無い。閉じた印を持った保存→再開の S も無い | 2×2＝4 | tasks/m1-guide/checks.md R1 | 直した（m1-sweep） |
 | B18 | 2026-11-29 | 5枚目の札（1日進める）のボタンが「見た」になり、押すと日を進めずに済みになる | 3×1＝3 | tasks/m1-guide/checks.md R2 | 直した（m1-sweep） |
+| B19 | 2026-11-29 | `tools/import_products.py` が products.json の secPerUnit・slots・startShelved を出さない（CI では使わない） | 1×3＝3 | tasks/m1-assort/progress.md | 未 |

@@ -140,7 +140,7 @@ void sellMarkdown(const GameData& data, const TrueParams& truth, std::uint64_t s
     const int day = w.day;
     for (const ProductDef& p : data.products) {   // id order
         const auto rate = w.markdown.find(p.category);
-        if (rate == w.markdown.end() || rate->second <= 0) continue;
+        if (rate == w.markdown.end() || rate->second <= 0 || !onShelf(w, p.id)) continue;   // off the shelf: not sold (m1-assort)
         const auto eligible = [day, &p](const Lot& lot) { return lot.productId == p.id && lot.qty > 0 && lot.expiryDay <= day + 1; };
         int units = 0;
         for (const Lot& lot : w.lots) if (eligible(lot)) units += lot.qty;
@@ -224,7 +224,7 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
         for (const CategoryDef& category : data.categories) {
             shelf.clear();
             for (const ProductDef& p : data.products) {
-                if (p.category == category.id) shelf.push_back(&p);
+                if (p.category == category.id && onShelf(w, p.id)) shelf.push_back(&p);   // off the shelf: never chosen (m1-assort)
             }
             if (shelf.empty()) continue;
 
