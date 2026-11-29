@@ -1,12 +1,14 @@
 #include "vendor/doctest/doctest.h"
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
 #include "belief/beliefs.h"
 #include "belief/expectation.h"
 #include "belief/whatif.h"
+#include "core/competitors.h"
 #include "core/game_data.h"
 #include "model/effects.h"
 #include "observe/obs_log.h"
@@ -236,6 +238,15 @@ TEST_CASE("testWhatIfDeterministic") {
     const sm::WhatIfResult fewer = sm::whatIfPrice(data, beliefs, log, seed, productId, basePrice, basePrice * 2, {neighbour});
     CHECK(fewer.unitsNow.p50 > up.unitsNow.p50);
     CHECK(sm::whatIfPrice(data, beliefs, log, seed, productId, basePrice, basePrice * 2, {productId}).unitsNow.p90 == 0.0);
+
+    // G (m3-rivals review, 3 x 2 = 6): this week's competitors replace the latest day's. A sale on the product's category at
+    // the nearest stores' biggest one sells less; the same week without a sale is the latest day's answer.
+    std::map<std::string, sm::RivalView> rivals;
+    for (const sm::CompetitorDef& k : data.competitors) rivals[k.id] = sm::RivalView{sm::startIndexPermille(k), "", k.openDay <= 0};
+    CHECK(sameResult(sm::whatIfPrice(data, beliefs, log, seed, productId, basePrice, basePrice * 2, {}, rivals), up));
+    rivals.at("c01").saleCategory = data.products.front().category;
+    const sm::WhatIfResult onSale = sm::whatIfPrice(data, beliefs, log, seed, productId, basePrice, basePrice * 2, {}, rivals);
+    CHECK(onSale.unitsNow.p50 < up.unitsNow.p50);
 
     // A price twice as high sells less at every band (the prior of the price effect is negative, so every set sells less); a
     // price half as high sells more. The bands are in order.

@@ -1862,7 +1862,7 @@ private:
                                       + std::to_string(obs.days.size()) + "|" + beliefsKey(current);
                     for (const std::string& id : store.offShelf) key += "|" + id;   // the shelf changes the answer (m1-assort)
                     if (key != whatIfKey_) {
-                        whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh, store.offShelf);
+                        whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh, store.offShelf, store.rivals);
                         whatIfKey_ = key;
                     }
                     const WhatIfModel model = whatIfModel(whatIfResult_);

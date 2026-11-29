@@ -20,10 +20,6 @@ std::vector<std::string> soldCategoryIds(const CompetitorDef& competitor, const 
 
 }  // namespace
 
-int startIndexPermille(const CompetitorDef& competitor) {
-    return static_cast<int>(std::lround(competitor.priceIndex * 1000.0));
-}
-
 bool rivalOpen(const CompetitorDef& competitor, int day) {
     return day >= competitor.openDay;
 }

@@ -7,6 +7,7 @@
 #include <string>
 #include "belief/beliefs.h"
 #include "observe/obs_log.h"
+#include "world/public.h"
 
 namespace sm {
 
@@ -18,9 +19,11 @@ struct WhatIfResult {
     Band3 marginDiff;              // new minus current gross margin, per coefficient set (yen)
 };
 // currentPrice and newPrice in yen; unitCost from the product's base price and cost rate. offShelf: the products off the shelf
-// now (VisibleStore::offShelf, tasks/m1-assort review), which take no share of the category.
+// now (VisibleStore::offShelf, tasks/m1-assort review), which take no share of the category. rivals: the competitors' week as
+// the player sees it now (VisibleStore::rivals, m3-rivals review): their open, price move and sale causes replace the latest
+// day's, so a Monday's what-if sees this week's sales. Empty: the latest day's causes as they are.
 WhatIfResult whatIfPrice(const GameData& data, const Beliefs& beliefs, const ObsLog& log, std::uint64_t beliefSeed,
                          const std::string& productId, long long currentPrice, long long newPrice,
-                         const std::set<std::string>& offShelf = {});
+                         const std::set<std::string>& offShelf = {}, const std::map<std::string, RivalView>& rivals = {});
 
 }  // namespace sm

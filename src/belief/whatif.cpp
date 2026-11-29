@@ -5,9 +5,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <map>
 #include <string>
 #include <vector>
 #include "belief/expectation.h"
+#include "core/competitors.h"
 #include "core/rng.h"
 #include "model/effects.h"
 
@@ -29,7 +32,7 @@ Band3 bandOf(std::vector<double> values) {
 
 WhatIfResult whatIfPrice(const GameData& data, const Beliefs& beliefs, const ObsLog& log, std::uint64_t beliefSeed,
                          const std::string& productId, long long currentPrice, long long newPrice,
-                         const std::set<std::string>& offShelf) {
+                         const std::set<std::string>& offShelf, const std::map<std::string, RivalView>& rivals) {
     WhatIfResult out;
     const ProductDef* product = data.product(productId);
     if (product == nullptr || log.causes.empty()) return out;
@@ -38,6 +41,21 @@ WhatIfResult whatIfPrice(const GameData& data, const Beliefs& beliefs, const Obs
     const double priceNow = static_cast<double>(currentPrice);
     const double priceNew = static_cast<double>(newPrice);
     Causes causesNow = log.causes.back().causes;
+    if (!rivals.empty()) {   // this week's competitors (the causes as world/day.cpp makes them from the same states)
+        for (auto it = causesNow.begin(); it != causesNow.end();) {
+            it = it->first.rfind("comp.sale_cat[", 0) == 0 ? causesNow.erase(it) : std::next(it);
+        }
+        for (const CompetitorDef& k : data.competitors) {   // id order
+            const auto view = rivals.find(k.id);
+            if (view == rivals.end()) continue;
+            const bool open = view->second.open;
+            causesNow["comp.open[" + k.id + "]"] = open ? 1.0 : 0.0;
+            causesNow["comp.price_move[" + k.id + "]"] =
+                open ? std::log(static_cast<double>(view->second.indexPermille) / static_cast<double>(startIndexPermille(k))) : 0.0;
+            causesNow["comp.sale[" + k.id + "]"] = open && !view->second.saleCategory.empty() ? 1.0 : 0.0;
+            if (open && !view->second.saleCategory.empty()) causesNow["comp.sale_cat[" + view->second.saleCategory + "]"] += 1.0;
+        }
+    }
     Causes causesNew = causesNow;
     causesNow["price.ratio[" + productId + "]"] = priceNow / base;
     causesNew["price.ratio[" + productId + "]"] = priceNew / base;

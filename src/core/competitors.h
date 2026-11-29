@@ -22,6 +22,9 @@ Yen competitorPrice(const CompetitorDef& competitor, const ProductDef& product);
 std::vector<std::string> competitorProblems(const std::vector<CompetitorDef>& competitors,
                                             const std::vector<CategoryDef>& categories);
 
+// The competitor's first price index per mille: round(priceIndex x 1000) (tasks/m3-rivals).
+int startIndexPermille(const CompetitorDef& competitor);
+
 // The competitor's weight in a visitor's choice of store before any price move (tasks/m3-compete, docs/detail-world-model.md
 // section 4.1): exp(baseAttraction - distCoef of the segment x km from the district). A district not listed counts as 0 km.
 double competitorStartWeight(const CompetitorDef& competitor, const SegmentDef& segment, const std::string& districtId);

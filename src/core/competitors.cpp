@@ -62,6 +62,10 @@ std::vector<std::string> competitorProblems(const std::vector<CompetitorDef>& co
     return problems;
 }
 
+int startIndexPermille(const CompetitorDef& competitor) {
+    return static_cast<int>(std::lround(competitor.priceIndex * 1000.0));
+}
+
 double competitorStartWeight(const CompetitorDef& competitor, const SegmentDef& segment, const std::string& districtId) {
     const auto km = competitor.districtKm.find(districtId);
     return std::exp(competitor.baseAttraction - segment.distCoef * (km != competitor.districtKm.end() ? km->second : 0.0));

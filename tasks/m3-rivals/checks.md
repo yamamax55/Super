@@ -16,3 +16,16 @@
 
 ## 新しい試験の区分（AGENTS.md §3）
 - `testRivalDecisions`（R、作業員）、`testRivalsInTheWorld`（R：月曜の判断が日の原因に出る、開店の前後、知らせ。m3-compete のレビューで持ち越した「日の原因の配線」を含む）。S と保存の拒みは既存の試験に行、E は `testDataValidationCollectsAll` に行。新しいケースは2件。
+
+## レビュー指摘と対応（版 `0fc7645`）
+- 独立レビュー（Sonnet、観点1・2・4）：[`reviews/claude-20261129-1100-sonnet.md`](reviews/claude-20261129-1100-sonnet.md)
+- 保存・決定性・情報の壁（Opus、観点3）：[`reviews/claude-20261129-1100-opus.md`](reviews/claude-20261129-1100-opus.md)
+- 前後の版と差分のハッシュは、2本とも一致。
+
+| 指摘 | 誰が | 頻度×深刻度＝積 | 扱い |
+|---|---|---|---|
+| 月曜の「もし〜なら」が先週の競合の状態を使う | Opus | 3×2＝6 | 直した：`whatIfPrice` に今週の競合（`VisibleStore::rivals`）を渡し、開店・値段の動き・特売の原因を差し替える。`startIndexPermille` を `core/competitors` に移した（belief/ も使うため）。G は `testWhatIfDeterministic` の行。変異（差し替えを止める）で落ちることを確かめた |
+| 開店の日の「なぜ？」で開店の分が「その他」に入る | Sonnet（Opus も未解決として確認） | 1×3＝3 | バグ一覧 B25（B2 で「なぜ？」の見せ方と一緒に扱う） |
+| 試験の登録 | Sonnet（未検証事項） | — | `tests/run.ps1` と `scripts/test-linux.sh` はフォルダーごと拾う（`src/world/*.cpp`・`tests/*.cpp`）。登録は要らない |
+| 実験の値段が月曜の「追いかける」の判断に混ざる | Opus（未検証事項、推測） | 1×1＝1 | バグ一覧に載せない（品1つの値段の印象への幅は 1/120） |
+- 積 8 以上の直しは無く、直しは保存・乱数・処理順に触れないので、再レビューはしない（G の試験と司令塔の差分の確認で閉じる）。

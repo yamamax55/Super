@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "core/competitors.h"
 #include "core/game_data.h"
 
 namespace sm {
@@ -13,8 +14,7 @@ struct RivalState { int indexPermille = 1000; std::string saleCategory; };
 // What the competitors see of our store on a Monday morning: our price image (the mean of our price tags over the base
 // prices) and the categories of the products on our flyer this week (id order, each once).
 struct RivalInputs { double ourPriceImage = 1.0; std::vector<std::string> ourFlyerCategories; };
-// round(priceIndex x 1000).
-int startIndexPermille(const CompetitorDef& competitor);
+// startIndexPermille (round(priceIndex x 1000)) is in core/competitors.h: belief/ needs it too (m3-rivals review).
 // Open on the day: day >= openDay.
 bool rivalOpen(const CompetitorDef& competitor, int day);
 // The competitor's state for the week from this Monday (docs: tasks/m3-rivals/task.md, the policy table). Pure: the only
