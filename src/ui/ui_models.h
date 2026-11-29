@@ -17,6 +17,31 @@ namespace sm {
 // The reason of a refused command as one Japanese sentence (UTF-8). Empty for CommandError::None.
 std::string commandErrorText(CommandError error);
 
+// The staff window (detail-ui.md U2.5, tasks/m1-staff-ui): the business hours, the people by band and role, what the day's
+// staff costs, and yesterday's waits and shelf gaps (from the log and the visible store).
+struct StaffBand {
+    std::string label;                    // 「朝 9:00〜12:00」; 「朝（なし）」 for a band of 0 hours
+    double hours = 0.0;
+    int registers = 0, stockers = 0;
+    bool noRegister = false;              // hours above 0 and no register: nobody can buy in the band
+    bool hasYesterday = false;            // the log has a day
+    double waitMinutes = 0.0;             // yesterday's mean wait at the registers
+};
+struct ShelfGapRow { std::string categoryLabel; int percent = 0; };
+struct StaffModel {
+    int openMinute = 0, closeMinute = 0;
+    std::vector<int> openChoices, closeChoices;   // the minutes the commands take, in steps of 15
+    StaffBand bands[3];
+    int staffCount = 0, peopleNeeded = 0;         // the fewest people who can work these counts (minStaffNeeded)
+    Yen laborToday = 0;                           // the day's labor at these hours and counts (the world's rule, section 6)
+    bool hasYesterday = false;
+    int waitedTooLongYesterday = 0;
+    std::vector<ShelfGapRow> shelfGaps;           // yesterday's categories the stocking did not keep up with, largest first
+};
+StaffModel staffModel(const GameData& data, const VisibleStore& store, const ObsLog& obs);
+// A time of day in minutes as 「9:00」.
+std::string clockText(int minutes);
+
 // One product of the products window's table. soldYesterday and stockoutYesterday come from the product's record
 // of the latest day in the log; recorded is false when the log has no record of that day for it (the first morning).
 struct ProductRow {

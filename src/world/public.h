@@ -19,6 +19,8 @@ struct VisibleStore {
     std::vector<OrderView> orders;     // orderNo order
     int openMinute = 0, closeMinute = 0;   // the business hours (tasks/m1-staff)
     int registers[3] = {0, 0, 0};          // the staff at the registers by band
+    int stockers[3] = {0, 0, 0};           // the stocking staff by band (tasks/m1-staff-ui)
+    std::map<std::string, double> shelfGaps;   // categoryId -> yesterday's shelf gap above 0 (observed as shelf.gap[c])
     int staffCount = 0, maxHoursPerDay = 0;
     bool gameOver = false;
 };

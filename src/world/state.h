@@ -26,6 +26,8 @@ struct WorldState {
     std::map<std::string, int> stockoutBandsPrev;   // productId -> bands out of stock yesterday (0..3)
     int openMinute = 9 * 60, closeMinute = 21 * 60;   // the business hours (tasks/m1-staff)
     std::array<int, 3> registers{};                    // the staff at the registers by band
+    std::array<int, 3> stockers{};                     // the stocking staff by band (tasks/m1-staff-ui)
+    std::map<std::string, double> shelfGapPrev;        // categoryId -> yesterday's shelf gap (0..1), only those above 0
     bool gameOver = false;
 };
 

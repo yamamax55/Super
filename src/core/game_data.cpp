@@ -144,7 +144,7 @@ void readCatalog(const json& doc, GameData& data) {
         const json& row = categories.at(i);
         const std::string place = itemAt("categories", i);
         part.categories.push_back(
-            CategoryDef{getText(row, "id", place), getText(row, "label", place), getNumber(row, "u0", place)});
+            CategoryDef{getText(row, "id", place), getText(row, "label", place), getNumber(row, "u0", place), getNumber(row, "secPerUnit", place)});
     }
     const json& suppliers = getTable(doc, "suppliers", "products.json");
     for (std::size_t i = 0; i < suppliers.size(); ++i) {
@@ -196,13 +196,16 @@ void readStore(const json& doc, GameData& data) {
     store.staffCount = static_cast<int>(getInteger(doc, "staffCount", place));
     store.wagePerHour = getInteger(doc, "wagePerHour", place);
     store.maxHoursPerDay = static_cast<int>(getInteger(doc, "maxHoursPerDay", place));
-    const std::string registersPlace = fieldAt(place, "startRegisters");
-    const json& registers = field(doc, "startRegisters", place);
-    if (!registers.is_array() || registers.size() != 3) fail(registersPlace + " is not an array of 3 integers");
-    for (std::size_t band = 0; band < 3; ++band) {
-        const json& count = registers.at(band);
-        if (!count.is_number_integer()) fail(itemAt(registersPlace, band) + " is not an integer");
-        store.startRegisters[band] = count.get<int>();
+    for (const char* key : {"startRegisters", "startStockers"}) {
+        const std::string countsPlace = fieldAt(place, key);
+        const json& counts = field(doc, key, place);
+        if (!counts.is_array() || counts.size() != 3) fail(countsPlace + " is not an array of 3 integers");
+        int* into = std::string(key) == "startRegisters" ? store.startRegisters : store.startStockers;
+        for (std::size_t band = 0; band < 3; ++band) {
+            const json& count = counts.at(band);
+            if (!count.is_number_integer()) fail(itemAt(countsPlace, band) + " is not an integer");
+            into[band] = count.get<int>();
+        }
     }
     store.serviceMin = getNumber(doc, "serviceMin", place);
     store.maxWaitMin = getNumber(doc, "maxWaitMin", place);
@@ -331,6 +334,11 @@ std::vector<std::string> collectProblems(const GameData& data) {
         }
         if (product.shelfLifeDays < 0) problems.push_back(place + ": shelfLifeDays must be 0 or more " + counted(product.shelfLifeDays));
     }
+    for (const CategoryDef& category : data.categories) {
+        if (!(category.secPerUnit >= 0.0)) {
+            problems.push_back("category " + quoted(category.id) + ": secPerUnit must be 0 or more " + counted(category.secPerUnit));
+        }
+    }
     for (const SupplierDef& supplier : data.suppliers) {
         const std::string place = "supplier " + quoted(supplier.id);
         if (supplier.minQty < 1) problems.push_back(place + ": minQty must be 1 or more " + counted(supplier.minQty));
@@ -348,19 +356,22 @@ std::vector<std::string> collectProblems(const GameData& data) {
     }
     bool registersInRange = true;
     for (int band = 0; band < 3; ++band) {
-        if (store.startRegisters[band] < 0 || store.startRegisters[band] > store.staffCount) {
-            problems.push_back("store: startRegisters must be within 0..staffCount " + counted(store.startRegisters[band]));
+        if (store.startRegisters[band] < 0 || store.startStockers[band] < 0
+            || store.startRegisters[band] + store.startStockers[band] > store.staffCount) {
+            problems.push_back("store: startRegisters + startStockers must be within 0..staffCount "
+                               + counted(store.startRegisters[band] + store.startStockers[band]));
             registersInRange = false;
         }
     }
     // The start must pass the same checks as a save of it (m1-staff reviews P2): steps of 15 minutes, and registers the staff
     // can work.
     if (store.openMinute % 15 != 0 || store.closeMinute % 15 != 0) problems.push_back("store: the business hours must be in steps of 15 minutes");
-    const std::array<int, 3> start{store.startRegisters[0], store.startRegisters[1], store.startRegisters[2]};
+    const std::array<int, 3> start{store.startRegisters[0] + store.startStockers[0], store.startRegisters[1] + store.startStockers[1],
+                                   store.startRegisters[2] + store.startStockers[2]};
     const std::array<double, 3> hours{bandHours(store.openMinute, store.closeMinute, 0), bandHours(store.openMinute, store.closeMinute, 1),
                                       bandHours(store.openMinute, store.closeMinute, 2)};
     if (registersInRange && minStaffNeeded(start, hours, store.maxHoursPerDay) > store.staffCount) {
-        problems.push_back("store: the staff cannot work startRegisters in the business hours");
+        problems.push_back("store: the staff cannot work startRegisters and startStockers in the business hours");
     }
     if (!(store.serviceMin > 0.0 && store.maxWaitMin > 0.0)) problems.push_back("store: serviceMin and maxWaitMin must be above 0");
     checkIds("segments", data.segments, problems);

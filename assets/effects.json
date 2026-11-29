@@ -5,6 +5,7 @@
     {"id": "eff_parking_visit", "target": "visit_rate", "source": "hidden.parking", "form": "linear", "priorMean": -0.2, "priorSd": 0.1, "observable": false, "label": "近くの駐車場が閉まると客が減る"},
     {"id": "eff_school_cat", "target": "category_rate", "source": "hidden.school", "form": "linear", "scopeCategories": ["snack"], "priorMean": 0.3, "priorSd": 0.1, "observable": false, "label": "学校の行事の日は菓子が売れる"},
     {"id": "eff_fresh_util", "target": "utility", "source": "stock.freshness[p]", "form": "linear", "scopeCategories": ["vegetable", "fruit", "meat", "fish", "deli", "dairy", "chilled", "bread"], "priorMean": -1.2, "priorSd": 0.5, "observable": true, "label": "入荷から日が経った商品は選ばれにくい"},
+    {"id": "eff_gap_util", "target": "utility", "source": "shelf.gap[c]", "form": "linear", "priorMean": -1.0, "priorSd": 0.5, "observable": true, "label": "品出しが追いつかない売り場の品は選ばれにくい"},
     {"id": "eff_hot_cat", "target": "category_rate", "source": "weather.temp", "form": "linear", "scopeCategories": ["beverage", "frozen"], "priorMean": 0.03, "priorSd": 0.015, "observable": true, "label": "暑い日は飲料と冷凍食品が売れる"},
     {"id": "eff_payday_cat", "target": "category_rate", "source": "cal.payday", "form": "linear", "scopeCategories": ["meat", "fish"], "priorMean": 0.15, "priorSd": 0.08, "observable": true, "label": "給料日は精肉と鮮魚が売れる"},
     {"id": "eff_payday_visit", "target": "visit_rate", "source": "cal.payday", "form": "linear", "priorMean": 0.1, "priorSd": 0.06, "observable": true, "label": "給料日は客が増える"},

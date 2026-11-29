@@ -6,6 +6,7 @@
 #include "core/rng.h"
 #include "model/demand.h"
 #include "model/queue.h"
+#include "model/stocking.h"
 
 namespace sm {
 
@@ -86,7 +87,10 @@ Causes dayCauses(const GameData& data, const WorldState& w, const Weather& weath
     for (int band = 0; band < 3; ++band) {
         causes[hoursCause(band)] = worldBandHours(w, band);
         causes["store.registers[" + std::to_string(band) + "]"] = static_cast<double>(w.registers[band]);
+        causes["store.stockers[" + std::to_string(band) + "]"] = static_cast<double>(w.stockers[band]);
     }
+    // Yesterday's shelf gaps (tasks/m1-staff-ui): what the stocking staff could not keep up with.
+    for (const auto& [category, gap] : w.shelfGapPrev) causes["shelf.gap[" + category + "]"] = gap;
 
     // Yesterday's bands out of stock, over every product's bands of a day.
     int outBands = 0;
@@ -121,6 +125,7 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
     std::vector<std::map<std::string, double>> shares(segmentCount);  // the segment's shares in the category
     std::vector<const ProductDef*> shelf;                             // the category's products, in id order
     std::int64_t dayVisitors = 0;
+    std::map<std::string, std::array<int, 3>> soldByCategory;         // the units sold by category and band (the shelf gap)
 
     for (int band = 0; band < 3; ++band) {
         out.customers[band] = 0;
@@ -189,6 +194,7 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
                 const Yen revenue = static_cast<Yen>(sold) * priceOf(w, *p);
                 ProductSale& sale = out.sales[p->id];
                 sale.sold[band] = sold;
+                soldByCategory[category.id][static_cast<std::size_t>(band)] += sold;
                 sale.stockout[band] = stockout;
                 sale.cost += cost;
                 sale.revenue += revenue;
@@ -196,6 +202,15 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
                 out.revenue += revenue;
             }
         }
+    }
+
+    // Tomorrow's shelf gaps (section 5.2): the units sold against the stocking staff's hours.
+    std::map<std::string, double> secPerUnit;
+    for (const CategoryDef& category : data.categories) secPerUnit[category.id] = category.secPerUnit;
+    const std::array<double, 3> bandHoursToday{worldBandHours(w, 0), worldBandHours(w, 1), worldBandHours(w, 2)};
+    w.shelfGapPrev.clear();
+    for (const auto& [category, gap] : shelfGaps(soldByCategory, secPerUnit, w.stockers, bandHoursToday)) {
+        if (gap > 0.0) w.shelfGapPrev[category] = gap;
     }
 
     // The share of the day's visitors who waited too long: a cause of the reputation's move of the same day.
@@ -224,7 +239,7 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
     double hours = 0.0, registerHours = 0.0;
     for (int band = 0; band < 3; ++band) {
         hours += worldBandHours(w, band);
-        registerHours += static_cast<double>(w.registers[band]) * worldBandHours(w, band);
+        registerHours += static_cast<double>(w.registers[band] + w.stockers[band]) * worldBandHours(w, band);   // registers and stocking
     }
     out.labor = roundToInt(static_cast<double>(data.store.laborPerHour) * hours
                            + static_cast<double>(data.store.wagePerHour) * registerHours);
