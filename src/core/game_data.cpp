@@ -23,7 +23,8 @@ using nlohmann::json;
 
 // The files of the game data, in name order (the fingerprint follows this order).
 constexpr const char* const kFiles[] = {"calendar.json", "effects.json", "products.json", "store.json", "town.json"};
-constexpr const char* const kTargets[] = {"category_rate", "reputation_delta", "store_attraction", "utility", "visit_rate"};
+constexpr const char* const kTargets[] = {"category_rate", "reputation_delta", "store_attraction", "utility", "visit_rate",
+                                           "wait_tolerance"};
 constexpr const char* const kForms[] = {"linear", "log", "saturate", "threshold"};
 
 std::string hex16(std::uint64_t value) {
@@ -191,6 +192,19 @@ void readStore(const json& doc, GameData& data) {
     store.laborPerHour = getInteger(doc, "laborPerHour", place);
     store.openMinute = static_cast<int>(getInteger(doc, "openMinute", place));
     store.closeMinute = static_cast<int>(getInteger(doc, "closeMinute", place));
+    store.staffCount = static_cast<int>(getInteger(doc, "staffCount", place));
+    store.wagePerHour = getInteger(doc, "wagePerHour", place);
+    store.maxHoursPerDay = static_cast<int>(getInteger(doc, "maxHoursPerDay", place));
+    const std::string registersPlace = fieldAt(place, "startRegisters");
+    const json& registers = field(doc, "startRegisters", place);
+    if (!registers.is_array() || registers.size() != 3) fail(registersPlace + " is not an array of 3 integers");
+    for (std::size_t band = 0; band < 3; ++band) {
+        const json& count = registers.at(band);
+        if (!count.is_number_integer()) fail(itemAt(registersPlace, band) + " is not an integer");
+        store.startRegisters[band] = count.get<int>();
+    }
+    store.serviceMin = getNumber(doc, "serviceMin", place);
+    store.maxWaitMin = getNumber(doc, "maxWaitMin", place);
     store.baseAttraction = getNumber(doc, "baseAttraction", place);
     store.outsideAttraction = getNumber(doc, "outsideAttraction", place);
     store.startReputation = static_cast<int>(getInteger(doc, "startReputation", place));
@@ -209,6 +223,7 @@ void readTown(const json& doc, GameData& data) {
         segment.id = getText(row, "id", place);
         segment.label = getText(row, "label", place);
         segment.priceSens = getNumber(row, "priceSens", place);
+        segment.baseWaitTolerance = getNumber(row, "baseWaitTolerance", place);
         const std::string visitPlace = fieldAt(place, "baseVisit");
         const json& visit = field(row, "baseVisit", place);
         if (!visit.is_array() || visit.size() != 3) fail(visitPlace + " is not an array of 3 numbers");
@@ -256,6 +271,7 @@ void readEffects(const json& doc, GameData& data) {
         effect.scale = getNumberOr(row, "scale", 1.0, place);
         effect.line = getNumberOr(row, "line", 0.0, place);
         if (const json* observable = opt(row, "observable")) effect.observable = asFlag(*observable, fieldAt(place, "observable"));
+        if (opt(row, "segmentScale")) effect.segmentScale = getText(row, "segmentScale", place);
         effects.push_back(std::move(effect));
     }
     sortById(effects);
@@ -326,7 +342,21 @@ std::vector<std::string> collectProblems(const GameData& data) {
         problems.push_back("store: the price ratios must be 0 < min <= 1 <= max");
     }
     if (store.startCash < 0) problems.push_back("store: startCash must be 0 or more " + counted(store.startCash));
+    if (store.staffCount < 0 || store.wagePerHour < 0 || store.maxHoursPerDay < 1) {
+        problems.push_back("store: staffCount and wagePerHour must be 0 or more, maxHoursPerDay 1 or more");
+    }
+    for (int band = 0; band < 3; ++band) {
+        if (store.startRegisters[band] < 0 || store.startRegisters[band] > store.staffCount) {
+            problems.push_back("store: startRegisters must be within 0..staffCount " + counted(store.startRegisters[band]));
+        }
+    }
+    if (!(store.serviceMin > 0.0 && store.maxWaitMin > 0.0)) problems.push_back("store: serviceMin and maxWaitMin must be above 0");
     checkIds("segments", data.segments, problems);
+    for (const SegmentDef& segment : data.segments) {
+        if (!(segment.baseWaitTolerance > 0.0)) {
+            problems.push_back("segment " + quoted(segment.id) + ": baseWaitTolerance must be above 0 " + counted(segment.baseWaitTolerance));
+        }
+    }
     checkIds("districts", data.districts, problems);
     for (const DistrictDef& district : data.districts) {
         for (const auto& [segment, households] : district.households) {
@@ -341,6 +371,9 @@ std::vector<std::string> collectProblems(const GameData& data) {
         if (!oneOf(kTargets, effect.target)) problems.push_back(place + ": unknown target " + quoted(effect.target));
         if (!oneOf(kForms, effect.form)) problems.push_back(place + ": unknown form " + quoted(effect.form));
         if (!(effect.priorSd >= 0.0)) problems.push_back(place + ": priorSd must be 0 or more " + counted(effect.priorSd));
+        if (!effect.segmentScale.empty() && effect.segmentScale != "priceSens") {
+            problems.push_back(place + ": unknown segmentScale " + quoted(effect.segmentScale));
+        }
         if (effect.form == "saturate" && !(effect.scale > 0.0)) {
             problems.push_back(place + ": the form saturate needs scale above 0 " + counted(effect.scale));
         }

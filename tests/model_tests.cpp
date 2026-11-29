@@ -105,6 +105,19 @@ TEST_CASE("testEffectForms") {
     // A coefficient that is not there adds 0.
     const sm::Coefs none = {{"eff_rain_visit", -0.5}};
     CHECK(sm::targetSum(data, none, causes, "utility", "f1", "c_1", "u_002", -1) == 0.0);
+
+    // G (B1, 3 x 2 = 6): an effect with segmentScale "priceSens" is multiplied by the segment's priceSens; the other effects and
+    // a segment not listed are not.
+    const double plain = sm::targetSum(data, coefs, causes, "utility", "f1", "c_1", "u_002", -1);
+    REQUIRE(plain != 0.0);
+    sm::SegmentDef keen;
+    keen.id = "f1";
+    keen.priceSens = 1.5;
+    data.segments = {keen};
+    data.effects[0].segmentScale = "priceSens";
+    CHECK(sm::targetSum(data, coefs, causes, "utility", "f1", "c_1", "u_002", -1) == doctest::Approx(1.5 * plain).epsilon(kTol));
+    CHECK(sm::targetSum(data, coefs, causes, "utility", "f9", "c_1", "u_002", -1) == doctest::Approx(plain).epsilon(kTol));
+    CHECK(sm::targetSum(data, coefs, causes, "visit_rate", "f1", "", "", 0) == -0.5);
 }
 
 // R: with "do not buy", the products on the shelf make 1; a product out of stock gets 0 and the rest grows; a shelf with

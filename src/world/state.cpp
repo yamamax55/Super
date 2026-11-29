@@ -5,6 +5,7 @@
 #include <climits>
 #include <cmath>
 #include <map>
+#include "model/demand.h"
 
 namespace sm {
 
@@ -90,6 +91,37 @@ int takeUnits(WorldState& w, const std::string& productId, int qty, Yen& costOut
 
 Yen unitCost(const ProductDef& p) {
     return static_cast<Yen>(std::llround(static_cast<double>(p.basePrice) * p.costRate));
+}
+
+double worldBandHours(const WorldState& w, int band) { return bandHours(w.openMinute, w.closeMinute, band); }
+
+int minStaffNeeded(const std::array<int, 3>& registers, const std::array<double, 3>& hours, int maxHoursPerDay) {
+    std::array<int, 3> n{};
+    for (int b = 0; b < 3; ++b) {
+        n[b] = hours[b] > 0.0 ? std::max(0, registers[b]) : 0;
+        if (n[b] > 0 && hours[b] > maxHoursPerDay) return INT_MAX;
+    }
+    // Whether one person can work these bands in a day. A person works one band, two or all three.
+    const auto fits = [&](bool b0, bool b1, bool b2) {
+        return (b0 ? hours[0] : 0.0) + (b1 ? hours[1] : 0.0) + (b2 ? hours[2] : 0.0) <= maxHoursPerDay;
+    };
+    const int all = fits(true, true, true) ? std::min({n[0], n[1], n[2]}) : 0;
+    int best = INT_MAX;
+    for (int x012 = 0; x012 <= all; ++x012) {
+        const int max01 = fits(true, true, false) ? std::min(n[0], n[1]) - x012 : 0;
+        for (int x01 = 0; x01 <= max01; ++x01) {
+            const int max02 = fits(true, false, true) ? std::min(n[0] - x012 - x01, n[2] - x012) : 0;
+            for (int x02 = 0; x02 <= max02; ++x02) {
+                const int max12 = fits(false, true, true) ? std::min(n[1] - x012 - x01, n[2] - x012 - x02) : 0;
+                for (int x12 = 0; x12 <= max12; ++x12) {
+                    const int r0 = n[0] - x012 - x01 - x02, r1 = n[1] - x012 - x01 - x12, r2 = n[2] - x012 - x02 - x12;
+                    if (r0 < 0 || r1 < 0 || r2 < 0) continue;
+                    best = std::min(best, x012 + x01 + x02 + x12 + r0 + r1 + r2);
+                }
+            }
+        }
+    }
+    return best;
 }
 
 }  // namespace sm

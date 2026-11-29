@@ -113,6 +113,7 @@ std::string commandErrorText(CommandError error) {
     case CommandError::TooSmall: return "数が小さすぎます。";
     case CommandError::NoMoney: return "資金が足りません。";
     case CommandError::Unknown: return "その商品は取り扱っていません。";
+    case CommandError::TooLarge: return "人が足りません。";
     }
     return "できませんでした。";
 }

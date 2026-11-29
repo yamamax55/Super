@@ -33,18 +33,23 @@ bool onShelf(const std::map<std::string, bool>& inStock, const std::string& prod
 
 }  // namespace
 
-double bandHours(const StoreDef& store, int band) {
+double bandHours(int openMinute, int closeMinute, int band) {
     switch (band) {
-        case 0: return std::max(0, 12 * 60 - store.openMinute) / 60.0;
+        case 0: return std::max(0, 12 * 60 - openMinute) / 60.0;
         case 1: return 5.0;   // the afternoon is fixed
-        case 2: return std::max(0, store.closeMinute - 17 * 60) / 60.0;
+        case 2: return std::max(0, closeMinute - 17 * 60) / 60.0;
         default: return 0.0;
     }
 }
 
+double bandHours(const StoreDef& store, int band) { return bandHours(store.openMinute, store.closeMinute, band); }
+
+std::string hoursCause(int band) { return "store.hours[" + std::to_string(band) + "]"; }
+
 double expectedVisits(const GameData& data, const Coefs& coefs, const Causes& causes, const std::string& segment,
                       const std::string& district, int band) {
-    const double hours = bandHours(data.store, band);
+    const auto dayHours = causes.find(hoursCause(band));
+    const double hours = dayHours != causes.end() ? dayHours->second : bandHours(data.store, band);
     const double homes = households(data, district, segment);
     // No band, no hours or no households: no visitors (docs/detail-world-model.md section 4.7).
     if (band < 0 || band > 2 || hours <= 0.0 || homes <= 0.0) return 0.0;

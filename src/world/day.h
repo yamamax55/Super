@@ -24,6 +24,8 @@ struct DayResult {
     Weather weather;
     Causes causes;                              // as dayCauses gave them
     std::array<int, 3> customers{};             // visitors who bought something, by band (what the registers count)
+    std::array<double, 3> waitMinutes{};        // the mean wait at the registers by band (tasks/m1-staff)
+    int waitedTooLong = 0;                      // visitors who waited longer than they would, or found no register
     std::map<std::string, ProductSale> sales;   // productId -> the day's sales (only products sold or out of stock)
     std::vector<Discard> discards;              // this morning's discards
     Yen revenue = 0, cost = 0, waste = 0, labor = 0, utilities = 0, rent = 0;

@@ -17,6 +17,9 @@ struct VisibleStore {
     std::map<std::string, Yen> prices; // productId -> price tag
     std::map<std::string, int> stock;  // productId -> units on the shelf
     std::vector<OrderView> orders;     // orderNo order
+    int openMinute = 0, closeMinute = 0;   // the business hours (tasks/m1-staff)
+    int registers[3] = {0, 0, 0};          // the staff at the registers by band
+    int staffCount = 0, maxHoursPerDay = 0;
     bool gameOver = false;
 };
 

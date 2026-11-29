@@ -5,6 +5,7 @@
 #include <cmath>
 #include "core/rng.h"
 #include "model/demand.h"
+#include "model/queue.h"
 
 namespace sm {
 
@@ -80,6 +81,12 @@ Causes dayCauses(const GameData& data, const WorldState& w, const Weather& weath
         causes["stock.freshness[" + p.id + "]"] = freshness;
     }
     causes["rep.level"] = static_cast<double>(w.reputation) / 1000.0;
+    causes["rep.gap"] = 0.5 - static_cast<double>(w.reputation) / 1000.0;   // how far below the town's normal (tasks/m1-staff)
+    // The business hours and the registers of the day (tasks/m1-staff): the store manager decides them, so they are observed.
+    for (int band = 0; band < 3; ++band) {
+        causes[hoursCause(band)] = worldBandHours(w, band);
+        causes["store.registers[" + std::to_string(band) + "]"] = static_cast<double>(w.registers[band]);
+    }
 
     // Yesterday's bands out of stock, over every product's bands of a day.
     int outBands = 0;
@@ -113,10 +120,12 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
     std::vector<double> buyers(segmentCount, 0.0);                    // the segment's buyers of the category
     std::vector<std::map<std::string, double>> shares(segmentCount);  // the segment's shares in the category
     std::vector<const ProductDef*> shelf;                             // the category's products, in id order
+    std::int64_t dayVisitors = 0;
 
     for (int band = 0; band < 3; ++band) {
         out.customers[band] = 0;
-        if (bandHours(data.store, band) <= 0.0) continue;   // a band of length 0: no visits, no sales
+        const double hours = worldBandHours(w, band);
+        if (hours <= 0.0) continue;   // a band of length 0: no visits, no sales, no wait
 
         // Section 4.1: the visitors of every segment from every district.
         std::int64_t allVisitors = 0;
@@ -130,7 +139,22 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
             visitors[s] = count;
             allVisitors += count;
         }
-        out.customers[band] = roundToInt(kRegisterShare * static_cast<double>(allVisitors));
+        dayVisitors += allVisitors;
+
+        // Section 5.3: the wait at the registers. With no register nobody buys: every visitor leaves, waited too long.
+        const int registers = w.registers[band];
+        out.customers[band] = registers > 0 ? roundToInt(kRegisterShare * static_cast<double>(allVisitors)) : 0;
+        const BandWait wait = bandWait(out.customers[band], hours * 60.0, registers, data.store.serviceMin, data.store.maxWaitMin);
+        out.waitMinutes[band] = registers > 0 ? wait.meanMinutes : data.store.maxWaitMin;
+        for (std::size_t s = 0; s < segmentCount; ++s) {   // segment id order
+            const SegmentDef& segment = data.segments[s];
+            if (registers <= 0) { out.waitedTooLong += visitors[s]; continue; }
+            const double tolerance = segment.baseWaitTolerance
+                * std::exp(targetSum(data, truth.coefs, causes, "wait_tolerance", segment.id, "", "", band));
+            const double expected = static_cast<double>(visitors[s]) * waitBeyond(wait, tolerance);
+            out.waitedTooLong += std::min(visitors[s], poissonDraw(expected, seed, "wait", bandKey(segment.id, "", band), day));
+        }
+        if (registers <= 0) continue;   // no purchases: the stock stays
 
         // Sections 4.2-4.4: the purchases, category by category.
         for (const CategoryDef& category : data.categories) {
@@ -174,9 +198,16 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
         }
     }
 
+    // The share of the day's visitors who waited too long: a cause of the reputation's move of the same day.
+    out.causes["wait.over_rate"] = dayVisitors > 0 ? static_cast<double>(out.waitedTooLong) / static_cast<double>(dayVisitors) : 0.0;
+
     // Section 4.6: the reputation's move (the target is the store's: no segment, category, product or band).
     const double reputationDelta = targetSum(data, truth.coefs, causes, "reputation_delta", "", "", "", 0);
-    w.reputation = std::clamp(w.reputation + roundToInt(1000.0 * reputationDelta), 0, 1000);
+    // The part below one point is carried to the next day (tasks/m1-staff): rounding each day lost every small move.
+    const double move = w.reputationCarry + 1000.0 * reputationDelta;
+    const int step = static_cast<int>(std::trunc(move));
+    w.reputationCarry = move - static_cast<double>(step);
+    w.reputation = std::clamp(w.reputation + step, 0, 1000);
 
     // Tomorrow's causes: today's bands out of stock, per product.
     w.stockoutBandsPrev.clear();
@@ -190,9 +221,13 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
 
     // Section 6: the day's costs and the cash. Labor and utilities follow the opening hours; the rent falls on the
     // month's last day.
-    double hours = 0.0;
-    for (int band = 0; band < 3; ++band) hours += bandHours(data.store, band);
-    out.labor = roundToInt(static_cast<double>(data.store.laborPerHour) * hours);
+    double hours = 0.0, registerHours = 0.0;
+    for (int band = 0; band < 3; ++band) {
+        hours += worldBandHours(w, band);
+        registerHours += static_cast<double>(w.registers[band]) * worldBandHours(w, band);
+    }
+    out.labor = roundToInt(static_cast<double>(data.store.laborPerHour) * hours
+                           + static_cast<double>(data.store.wagePerHour) * registerHours);
     out.utilities = roundToInt(static_cast<double>(data.store.utilitiesPerHour) * hours);
     out.rent = dateOfDay(data.calendar, day + 1).month != dateOfDay(data.calendar, day).month ? data.store.rentPerMonth : 0;
     w.cash += out.revenue - out.labor - out.utilities - out.rent;
