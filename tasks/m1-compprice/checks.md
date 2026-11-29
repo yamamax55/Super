@@ -4,6 +4,7 @@
 | 日時 | 版 | 確認 | 結果 |
 |---|---|---|---|
 | 2026-11-29 | 未コミット（`work/e2`） | `scripts/test-linux.sh`（全部） | 36 件・22,987 の確かめ、合格 |
+| 2026-11-29 | main `aebdf2c` に移した版 | `scripts/test-linux.sh`（全部）・`check_docs.py`・`check_layers.py`・窓の構文 | 36 件・22,998 の確かめ、合格。問題 0 |
 | 2026-11-29 | 未コミット | `competitors.json` の名前・方針・メモ・指数を `assets-src/competitors.csv` と照合 | 5店とも一致 |
 | 2026-11-29 | 未コミット | `ui_app_view.cpp` の構文（g++ と ImGui のヘッダー） | 通った |
 

@@ -1,6 +1,6 @@
 # m1-compprice：進み具合
 
-- ブランチ：作業は `work/e2`（ローカルのブランチ `e2-compprice`、m1-assort の版 `6025f15` から）。m1-assort のマージの後に `ccr-fb1175e3-1lw37w` へ移す。
+- ブランチ：`work/e2`（ローカルの `e2-compprice`）で作り、m1-assort のマージ（`aebdf2c`）の後に `ccr-fb1175e3-1lw37w` へ移した（cherry-pick、競合なし）。
 - 開始時点の既存変更：なし
 
 ## 変更ファイル
