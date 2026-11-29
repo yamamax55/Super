@@ -2,6 +2,7 @@
 // end by the cash stays one.
 #include "vendor/doctest/doctest.h"
 
+#include <filesystem>
 #include <string>
 
 #include "sim/autoplay.h"
@@ -62,6 +63,15 @@ TEST_CASE("testScenarioEnd") {
         CHECK(gameEnd(*s) == (reach ? GameEnd::Won : GameEnd::Lost));
         CHECK(advance(*s, AdvanceMode::OneDay) == 0);
         CHECK(visibleStore(*s).day == 30);
+        // S (m1-sweep review P1, 2 x 4 = 8): a game ended by its deadline is saved and read back with the same end.
+        std::string error;
+        const std::string file = (std::filesystem::path(test::repoDir()) / "work" / "tests-tmp" / "deadline.json").string();
+        std::filesystem::create_directories(std::filesystem::path(file).parent_path());
+        REQUIRE(saveGame(*s, file, error));
+        auto back = loadGame(set, file, error);
+        REQUIRE_MESSAGE(back, error);
+        CHECK(stateHash(*back) == stateHash(*s));
+        CHECK(gameEnd(*back) == gameEnd(*s));
     }
 
     // (c) The cash runs out first: the end is the cash's, not the scenario's.

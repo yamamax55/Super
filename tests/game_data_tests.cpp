@@ -39,6 +39,42 @@ TEST_CASE("testDataValidationCollectsAll") {
         CHECK(storeProblems.size() == 2u);
         CHECK(lists(storeProblems, "store: the business hours must be in steps of 15 minutes"));
         CHECK(lists(storeProblems, "store: the staff cannot work startRegisters and startStockers in the business hours"));
+
+        // A category's negative stocking time and a band with more people than the staff are problems of their own (the
+        // search over the counts is not made for such a band): tasks/m1-staff-ui reviews R3, m1-sweep B7.
+        sm::GameData negative = result.data;
+        REQUIRE_FALSE(negative.categories.empty());
+        negative.categories.front().secPerUnit = -1.0;
+        std::vector<std::string> problems = sm::validateGameData(negative);
+        REQUIRE(problems.size() == 1u);
+        CHECK(lists(problems, "category \"" + negative.categories.front().id + "\": secPerUnit must be 0 or more (-1.000000)"));
+        sm::GameData crowded = shifted;
+        crowded.store.startStockers[0] = 1;
+        problems = sm::validateGameData(crowded);
+        CHECK(problems.size() == 2u);
+        CHECK(lists(problems, "store: startRegisters + startStockers must be within 0..staffCount (" + std::to_string(crowded.store.staffCount + 1) + ")"));
+
+        // The scenario's length and its goals must not be negative (m1-goals reviews R1, m1-sweep B13).
+        sm::GameData scenario = result.data;
+        const std::string scenarioProblem = "scenario \"" + scenario.scenario.id + "\": months must be 1 or more and the goals 0 or more";
+        scenario.scenario.months = 0;
+        problems = sm::validateGameData(scenario);
+        REQUIRE(problems.size() == 1u);
+        CHECK(lists(problems, scenarioProblem));
+        scenario.scenario = result.data.scenario;
+        scenario.scenario.goalWasteRatePct = -1.0;
+        problems = sm::validateGameData(scenario);
+        REQUIRE(problems.size() == 1u);
+        CHECK(lists(problems, scenarioProblem));
+
+        // A guidance card's doneWhen must be one of the data's kinds (m1-guide reviews R1, m1-sweep B17).
+        scenario.scenario = result.data.scenario;
+        REQUIRE_FALSE(scenario.scenario.guidance.empty());
+        scenario.scenario.guidance[0].doneWhen = "dance";
+        problems = sm::validateGameData(scenario);
+        REQUIRE(problems.size() == 1u);
+        CHECK(lists(problems, "scenario \"" + scenario.scenario.id + "\": guidance \"" + scenario.scenario.guidance[0].title
+                              + "\" has an unknown open or doneWhen"));
     }
 
     SUBCASE("a damaged GameData returns every problem, not only the first") {

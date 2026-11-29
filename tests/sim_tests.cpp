@@ -260,6 +260,16 @@ TEST_CASE("testSaveRejectsMismatch") {
         {"cost-parts.json", [](nlohmann::json& j) { j["obs"]["days"][0][13] = j["obs"]["days"][0][13].get<long long>() + 1; }},
         // m1-books save review P1 (1 x 8 = 8): a row cut short is refused, not read past its end.
         {"short-row.json", [](nlohmann::json& j) { auto& row = j["obs"]["days"][0]; row.erase(row.begin() + 13, row.end()); }},
+        // m1-sweep B6: a negative count, an unknown category and a gap outside 0..1 in the saved staff's placement.
+        {"stockers-negative.json", [](nlohmann::json& j) { j["world"]["stockers"] = {-1, 0, 0}; }},
+        {"gap-unknown.json", [](nlohmann::json& j) { j["world"]["shelfGapPrev"] = {{"no_such", 0.5}}; }},
+        {"gap-range.json", [](nlohmann::json& j) { j["world"]["shelfGapPrev"] = {{"vegetable", 1.5}}; }},
+        // m1-sweep B15: the end's mark must agree with the cash and the closed months (this save: cash above 0, no month closed).
+        {"end-flag.json", [](nlohmann::json& j) { j["world"]["gameOver"] = true; }},
+        {"cash-without-end.json", [](nlohmann::json& j) { j["world"]["cash"] = -1; }},   // the other way: below 0 without the end
+        // m1-sweep B17: the guidance's marks must be as many as the data's cards, and its closed mark a boolean.
+        {"guide-length.json", [](nlohmann::json& j) { j["guide"].push_back(false); }},
+        {"guide-type.json", [](nlohmann::json& j) { j["guideClosed"] = 1; }},
     };
     for (const Bad& b : bad) {
         const std::string f = rewrittenSave(good, b.edit, b.name);

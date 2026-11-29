@@ -118,6 +118,7 @@ TEST_CASE("testCausalSaveResume") {
     auto c = loadGame(data, file, error);
     REQUIRE_MESSAGE(c, error);
     for (int i = 0; i < 34; ++i) { morningAndDay(*g, 13); morningAndDay(*c, 13); }
+    REQUIRE(visibleStore(*g).day > 150);   // both games went through the parking decoy's window (days 120..150), m1-sweep B5
     CHECK(stateHash(*c) == stateHash(*g));
 }
 
@@ -154,10 +155,17 @@ TEST_CASE("testCausalCommandBoundaries") {
     plan.testPrice = high;   // exactly 3 x passes
     plan.days = 7;
     REQUIRE(startExperiment(*g, plan).accepted);
+    // G (m1-sweep B10): the flyer's price would overwrite the experiment's. A product under a running experiment does not go
+    // on a flyer, and a product on a flyer gets no experiment.
+    const FlyerPlan onP{{FlyerItem{p.id, p.basePrice}}, {data.districts.front().id}};
+    CHECK(setFlyer(*g, onP).error == CommandError::Locked);
     CHECK(setPrice(*g, data.products[1].id, data.products[1].basePrice + 1).accepted);   // another product is free
     CHECK(adoptEstimate(*g, "exp1").error == CommandError::Locked);                     // not finished
     for (int i = 0; i < 7; ++i) { autoMorning(*g, false, 17); advance(*g, AdvanceMode::OneDay); }
     REQUIRE(experimentFinished(*g, "exp1"));
+    REQUIRE(setFlyer(*g, onP).accepted);                        // the flyer passes once the experiment is over ...
+    CHECK(startExperiment(*g, plan).error == CommandError::Locked);   // ... but the product on it gets no experiment
+    REQUIRE(setFlyer(*g, FlyerPlan{}).accepted);                // none for next week: the rest runs without a flyer
     CHECK(visibleStore(*g).prices.at(p.id) == p.basePrice);   // back to the price before the experiment
     const ExperimentResult result = experimentResult(*g, "exp1");
     if (result.ok) {
@@ -172,6 +180,13 @@ TEST_CASE("testCausalCommandBoundaries") {
     second.testPrice = low;
     REQUIRE(startExperiment(*g, second).accepted);
     CHECK(experiments(*g).back().basePrice == p.basePrice + 7);
+
+    // G (m1-sweep review P2, 2 x 3 = 6): this week's flyer, not only next week's, keeps its product out of an experiment.
+    auto f = newGame(data, 17, GameMode::Causal);
+    REQUIRE(setFlyer(*f, onP).accepted);
+    for (int i = 0; i < 8 && visibleStore(*f).flyerNow.startDay < 0; ++i) { autoMorning(*f, false, 17); advance(*f, AdvanceMode::OneDay); }
+    REQUIRE(visibleStore(*f).flyerNow.startDay == visibleStore(*f).day);
+    CHECK(startExperiment(*f, plan).error == CommandError::Locked);
 }
 
 // E (independent review P2): a broken events.json is reported for the causal mode instead of silently giving no hidden events.

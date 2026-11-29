@@ -127,6 +127,14 @@ void startMorning(const GameData& data, std::uint64_t seed, WorldState& w, DayRe
 
 void sellMarkdown(const GameData& data, const TrueParams& truth, std::uint64_t seed, WorldState& w, DayResult& out) {
     if (w.markdown.empty()) return;
+    // The registers of the last band with business hours take the buyers before closing (tasks/m1-sweep B8): with nobody
+    // there nobody buys, and the marked-down units stay on the shelf.
+    for (int band = 2; band >= 0; --band) {
+        if (worldBandHours(w, band) > 0.0) {
+            if (w.registers[band] <= 0) return;
+            break;
+        }
+    }
     const auto scaleCoef = truth.coefs.find("eff_markdown_scale");
     const double scale = std::max(5.0, scaleCoef != truth.coefs.end() ? scaleCoef->second : 30.0);
     const int day = w.day;

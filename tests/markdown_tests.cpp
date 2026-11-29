@@ -40,6 +40,7 @@ TEST_CASE("testMarkdownBoundaries") {
         WorldState w;
         w.day = today;
         w.prices[cabbage->id] = 158;
+        w.registers = {1, 1, 1};   // a register open in every band (the hours are the default 9:00-21:00)
         w.lots = {Lot{cabbage->id, 40, 3, today, 100}, Lot{cabbage->id, 40, 4, today + 1, 100}, Lot{cabbage->id, 40, 5, today + 2, 100}};
         if (markdown > 0) w.markdown["vegetable"] = markdown;
         return w;
@@ -79,6 +80,15 @@ TEST_CASE("testMarkdownBoundaries") {
     DayResult lateDay;
     sellMarkdown(data, truth, 9, late, lateDay);
     CHECK(lateDay.sales.empty());
+
+    // G (m1-sweep B8): a day without a register anywhere sells nothing at the markdown; the 90% day above sells with a register.
+    WorldState unstaffed = shelf(90);
+    unstaffed.registers = {0, 0, 0};
+    DayResult unstaffedDay;
+    sellMarkdown(data, truth, 9, unstaffed, unstaffedDay);
+    CHECK(unstaffedDay.sales.empty());
+    CHECK(unitsOf(unstaffed, cabbage->id, today) + unitsOf(unstaffed, cabbage->id, today + 1) == 80);
+    CHECK(unitsOf(unstaffed, cabbage->id, today + 2) == 40);
 
     // The command: 0 and 90 pass, 91 and -1 are BadValue, an unknown category is Unknown; the rate is shown and 0 removes it.
     auto g = newGame(data, 9);

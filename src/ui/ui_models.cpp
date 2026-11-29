@@ -454,10 +454,13 @@ LedgerTable weekTable(const ObsLog& obs) {
 LedgerTable monthTable(const GameData& data, const ObsLog& obs) {
     const std::vector<MonthLedger> months = monthLedgers(data.calendar, obs);
     if (months.empty()) return LedgerTable{{}, {}, "まだ月の損益はありません"};
+    // Over the end of a year the same month is on record twice: then every column carries its year (tasks/m1-sweep B11).
+    const bool withYear = months.front().year != months.back().year;
     std::vector<std::string> columns;
     std::vector<LedgerTotals> totals;
     for (const MonthLedger& m : months) {
-        columns.push_back(std::to_string(m.month) + (m.complete ? "月" : "月（これまで）"));
+        columns.push_back((withYear ? std::to_string(m.year) + "年" : std::string()) + std::to_string(m.month)
+                          + (m.complete ? "月" : "月（これまで）"));
         totals.push_back(m.totals);
     }
     return ledgerTable(columns, totals);

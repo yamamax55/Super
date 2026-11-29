@@ -69,4 +69,11 @@ TEST_CASE("testGuideProgress") {
     REQUIRE(closeGuide(*b).accepted);
     CHECK_FALSE(guide(*b).visible);
     CHECK(closeGuide(*b).error == CommandError::Locked);
+
+    // S (m1-sweep B17): the closed mark is kept over a save; the cards are not seen after resuming.
+    REQUIRE(saveGame(*b, file, error));
+    auto c = loadGame(data, file, error);
+    REQUIRE_MESSAGE(c, error);
+    CHECK_FALSE(guide(*c).visible);
+    CHECK(stateHash(*c) == stateHash(*b));
 }

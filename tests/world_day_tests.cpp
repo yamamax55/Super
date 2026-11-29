@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/game_data.h"
+#include "observe/record.h"
 #include "test_paths.h"
 #include "world/day.h"
 #include "world/state.h"
@@ -283,6 +284,19 @@ TEST_CASE("testSaleBoundaries") {
         CHECK(w.reputation == m.afterThree);
         CHECK(w.reputationCarry == doctest::Approx(m.from < 500 ? 0.2 : -0.2).epsilon(1e-6));
     }
+
+    // G (m1-sweep B2): a product discarded this morning that did not sell gets a row of the day in product id order, with
+    // nothing sold; one with a row keeps it.
+    DayResult wasted;
+    wasted.day = 5;
+    wasted.sales["a_sold"] = ProductSale{};
+    wasted.sales[starved] = ProductSale{};
+    wasted.discards = {{starved, 2, 300}, {"m_never_sold", 4, 400}};
+    ObsLog log;
+    recordDay(data, wasted, WorldState(), log);
+    std::string rows;   // the product rows of the day: the product and its discarded units
+    for (const ProductDay& row : log.products) rows += " " + row.productId + ":" + std::to_string(row.discarded);
+    CHECK(rows == " a_sold:0 m_never_sold:4 " + starved + ":2");
 }
 
 TEST_CASE("testDayCustomersInRange") {

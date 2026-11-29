@@ -58,7 +58,8 @@ constexpr int kMaxMarkdown = 90;
 // The flyer for the week from next Monday (tasks/m1-flyer), replacing the one planned. No items and no districts: none. Items
 // without districts or the other way round, a repeated item or district, or a price outside 1 yen and the price ratios of
 // store.json: BadValue. More items than flyerMaxItems: TooLarge. An unknown product or district: Unknown. A cost (the
-// districts' households x flyerCostPerHousehold) above the cash: NoMoney. Morning only. Paid at the closing of its first day.
+// districts' households x flyerCostPerHousehold) above the cash: NoMoney. A product under a running experiment (causal mode):
+// Locked. Morning only. Paid at the closing of its first day.
 struct FlyerPlan { std::vector<FlyerItem> items; std::vector<std::string> districts; };
 CommandReceipt setFlyer(Game& game, const FlyerPlan& plan);
 // The scenario (tasks/m1-goals). The month results and the end are worked out from the log and the cash, never saved.
@@ -73,7 +74,9 @@ struct MonthSoFar { int year = 0, month = 0; LedgerTotals totals; GoalCheck chec
 MonthSoFar monthSoFar(const Game& game);
 // The first morning's guidance (docs/detail-ui.md U5, tasks/m1-guide). The cards are seen on day 0 only, until closed; a card
 // is done when a command of its kind went through or its own button was pressed. Nothing forces them: any can be skipped.
-struct GuideCard { std::string title, body, open; bool done = false; };
+// A card carries doneWhen, the kind of command that marks it done (tasks/m1-sweep B18): the button of the card done by a
+// passing day advances one day instead of marking it done.
+struct GuideCard { std::string title, body, open, doneWhen; bool done = false; };
 struct GuideView { bool visible = false; std::vector<GuideCard> cards; };
 GuideView guide(const Game& game);
 // 「見た」「今日はこのままでよい」: marks the card done. BadValue outside the cards, Locked when the cards are not seen.
@@ -96,7 +99,7 @@ std::vector<std::string> causalDataProblems(const GameData& data);
 // 「聞き込み」: once a morning. A hint may reveal a hidden effect (or a decoy) into the beliefs; the result is a notice.
 CommandReceipt inquire(Game& game);
 // Starts a price experiment from today (the plan's id, basePrice and startDay are set here). One at a time; the product's price
-// tag cannot be changed by hand while it runs.
+// tag cannot be changed by hand while it runs. A product on this week's or next week's flyer: Locked.
 CommandReceipt startExperiment(Game& game, ExperimentPlan plan);
 const std::vector<ExperimentPlan>& experiments(const Game& game);   // oldest first
 bool experimentFinished(const Game& game, const std::string& id);
