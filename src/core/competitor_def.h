@@ -1,0 +1,17 @@
+#pragma once
+// A nearby competitor (docs/requirements.md M1: it only has a price table; its AI is M3). assets/competitors.json.
+#include <map>
+#include <string>
+#include <vector>
+
+namespace sm {
+
+struct CompetitorDef {
+    std::string id, name, strategy, note;      // UTF-8; name is the shown name
+    double distanceKm = 0.0;                   // from our store, shown only
+    double priceIndex = 1.0;                   // its prices against our standard prices
+    std::vector<std::string> categories;       // the categories it sells; empty: all
+    std::map<std::string, double> categoryIndex;   // category id -> a further index (default 1)
+};
+
+}  // namespace sm

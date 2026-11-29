@@ -28,6 +28,14 @@ TEST_CASE("testDataValidationCollectsAll") {
         CHECK(result.data.categories.size() == 15);
         CHECK(result.data.segments.size() == 6);
         CHECK(result.data.districts.size() == 4);
+        CHECK(result.data.competitors.size() == 5);   // tasks/m1-compprice
+
+        // The competitors' problems are collected with the others (tasks/m1-compprice).
+        sm::GameData rivals = result.data;
+        rivals.competitors.front().priceIndex = 0.0;
+        const std::vector<std::string> rivalProblems = sm::validateGameData(rivals);
+        REQUIRE(rivalProblems.size() == 1u);
+        CHECK(lists(rivalProblems, "competitor \"" + rivals.competitors.front().id + "\": priceIndex is 0 or less"));
 
         // The store's start must pass the checks of a save of it (m1-staff reviews P2): a time off the 15-minute steps and
         // registers the staff cannot work (all of them in every band) are two problems.

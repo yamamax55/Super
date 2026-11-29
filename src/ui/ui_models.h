@@ -61,6 +61,17 @@ struct ProductRow {
     bool stockoutYesterday = false;       // it was out of stock in some band that day
     bool shelved = true;                  // on its category's shelf (tasks/m1-assort)
 };
+// The competitors window (tasks/m1-compprice): the category's products on our shelf with our price tag and each nearby store's
+// price (0: it does not sell the category), in product id order; the stores in id order. M1's tables are fixed.
+struct CompetitorColumn { std::string name, distance, strategy; };   // distance: 「1.8km」
+struct CompetitorPriceRow {
+    std::string productId, name;
+    Yen ours = 0;
+    std::vector<Yen> prices;              // one per column
+    int cheaperStores = 0;                // the stores that sell it below our price tag
+};
+struct CompetitorTable { std::vector<CompetitorColumn> columns; std::vector<CompetitorPriceRow> rows; };
+CompetitorTable competitorTable(const GameData& data, const VisibleStore& store, const std::string& categoryId);
 // The products of the category on its shelf, and its slots (tasks/m1-assort); 0 and 0 for an unknown category.
 struct ShelfUse { int used = 0, slots = 0; };
 ShelfUse shelfUse(const GameData& data, const VisibleStore& store, const std::string& categoryId);

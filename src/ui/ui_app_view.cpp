@@ -38,14 +38,15 @@ constexpr float kMinTableHeight = 120.0f;   // a table is at least this high (th
 constexpr float kPendingHeight = 110.0f;    // the list of the orders not arrived yet
 constexpr float kTitleKept = 80.0f;         // at least this much of a window's title bar stays on the display
 
-enum class Window { Desk, Products, Orders, Books, Why, Staff, Flyer, Experiments, WhatIf, Beliefs, Count };
+enum class Window { Desk, Products, Orders, Books, Why, Staff, Flyer, Competitors, Experiments, WhatIf, Beliefs, Count };
 constexpr int kWindowCount = static_cast<int>(Window::Count);
 constexpr int kCausalWindowCount = 3;      // the windows only the causal mode has (tasks/m2): the last three of the list
 
 const char* const kTitles[kWindowCount] = {"朝の机###desk", "商品と値札###products", "発注###orders", "帳簿###books", "なぜ？###why",
-                                           "人の配置###staff", "チラシ###flyer", "実験###experiments", "もし〜なら###whatif",
+                                           "人の配置###staff", "チラシ###flyer", "競合の値段###competitors", "実験###experiments",
+                                           "もし〜なら###whatif",
                                            "仮説の図###beliefs"};
-const char* const kMenuLabels[kWindowCount] = {"朝の机", "商品と値札", "発注", "帳簿", "なぜ？", "人の配置", "チラシ", "実験",
+const char* const kMenuLabels[kWindowCount] = {"朝の机", "商品と値札", "発注", "帳簿", "なぜ？", "人の配置", "チラシ", "競合の値段", "実験",
                                                "もし〜なら", "仮説の図"};
 
 // A window's default place: left, top, width and height as shares of the display (1920x1080 is the base, detail-ui.md U1.3).
@@ -62,6 +63,7 @@ constexpr RectF kRects[kWindowCount] = {
     {0.4917f, 0.4630f, 0.2490f, 0.5296f},   // why
     {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the staff (the books' place; tasks/m1-staff-ui)
     {0.0042f, 0.4630f, 0.4802f, 0.5296f},   // the flyer (the orders' place; tasks/m1-flyer)
+    {0.0042f, 0.4630f, 0.4802f, 0.5296f},   // the competitors (the orders' place, under the products; tasks/m1-compprice)
     {0.0042f, 0.0444f, 0.4802f, 0.6200f},   // the experiments (the products' place, and taller)
     {0.4917f, 0.4630f, 0.2490f, 0.5296f},   // the what-if (why's place)
     {0.4917f, 0.0444f, 0.2490f, 0.4074f},   // the beliefs (the books' place)
@@ -201,6 +203,7 @@ public:
             for (int w = 0; w < kWindowCount - kCausalWindowCount; ++w) open_[static_cast<size_t>(w)] = true;   // the basic mode's
             open_[indexOf(Window::Staff)] = false;   // five: the staff window takes the books' place (its own scene staff-day2)
             open_[indexOf(Window::Flyer)] = false;   // and the flyer the orders' (its own scene flyer-week)
+            open_[indexOf(Window::Competitors)] = false;   // and the competitors too (competitors-day1)
             if (game_) return true;
             error = "scene desk-day1: the game could not be made";
         } else if (scene == "game-month") {
@@ -244,6 +247,17 @@ public:
                 return true;
             }
             error = "scene assort-day2: the game could not be made";
+        } else if (scene == "competitors-day1") {
+            // The first morning: the competitors window on the beverages (all five stores sell them) under the products.
+            startGame(newSceneGame(data_));
+            if (game_) {
+                open_[indexOf(Window::Orders)] = false;
+                open_[indexOf(Window::Competitors)] = true;
+                competitorsCategory_ = "beverage";
+                productsCategory_ = "beverage";
+                return true;
+            }
+            error = "scene competitors-day1: the game could not be made";
         } else if (scene == "goals-month") {
             // The morning of day 61 (June 1): April and May closed, the goals tab of the books.
             startGame(newSceneGame(data_));
@@ -322,7 +336,8 @@ public:
         const bool flyer = scene == "flyer-week";
         const bool goals = scene == "goals-month";
         const bool assort = scene == "assort-day2";
-        if (!desk && !month && !causalDay && !result && !staff && !markdown && !flyer && !goals && !assort) return problems;
+        const bool rivals = scene == "competitors-day1";
+        if (!desk && !month && !causalDay && !result && !staff && !markdown && !flyer && !goals && !assort && !rivals) return problems;
         if (!game_) {
             problems.push_back(scene + ": there is no game");
             return problems;
@@ -335,6 +350,13 @@ public:
             problems.push_back(scene + ": the game is not in the causal mode");
         if (causalDay && !sceneInquired_) problems.push_back("causal-day1: the inquiry was refused");
         if (goals && monthResults(*game_).size() != 2u) problems.push_back("goals-month: April and May are not both closed");
+        if (rivals) {
+            const CompetitorTable table = competitorTable(data_, visibleStore(*game_), "beverage");
+            int cheaper = 0;
+            for (const CompetitorPriceRow& row : table.rows) cheaper += row.cheaperStores;
+            if (table.columns.size() != 5u || table.rows.empty() || cheaper == 0)
+                problems.push_back("competitors-day1: the table has not five stores, no product or no price below ours");
+        }
         if (assort) {
             const VisibleStore store = visibleStore(*game_);
             if (!sceneSwapped_) problems.push_back("assort-day2: the swap was refused");
@@ -411,6 +433,7 @@ private:
         flyerDraft_.clear();
         flyerDistricts_.clear();
         flyerCategory_.clear();
+        competitorsCategory_.clear();
         flyerProduct_.clear();
         flyerPrice_ = 0;
         // The causal mode's windows (their forms are never shown in the basic mode).
@@ -775,6 +798,7 @@ private:
         if (open_[indexOf(Window::Why)]) drawWhy(obs);
         if (open_[indexOf(Window::Staff)]) drawStaff(store, obs);
         if (open_[indexOf(Window::Flyer)]) drawFlyer(store);
+        if (open_[indexOf(Window::Competitors)]) drawCompetitors(store);
         // The causal mode's windows. The menu does not offer them and no scene opens them in the basic mode; the mode is
         // asked all the same, so they are never drawn there.
         if (gameMode(*game_) == GameMode::Causal) {
@@ -823,6 +847,12 @@ private:
                 if (ImGui::Button("チラシ", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) {
                     open_[indexOf(Window::Flyer)] = true;
                     open_[indexOf(Window::Orders)] = false;   // the two share a place
+                    open_[indexOf(Window::Competitors)] = false;
+                }
+                if (ImGui::Button("競合の値段", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) {
+                    open_[indexOf(Window::Competitors)] = true;
+                    open_[indexOf(Window::Orders)] = false;   // the three share a place
+                    open_[indexOf(Window::Flyer)] = false;
                 }
                 // Once a morning (the game refuses the second time).
                 if (causal && ImGui::Button("聞き込み", ImVec2(-FLT_MIN, ImGui::GetFrameHeight()))) inquireNow();
@@ -946,6 +976,56 @@ private:
 
     // チラシ (detail-ui.md U2.6, tasks/m1-flyer): this week's and next week's flyers, and a draft of next week's: the items with
     // their sale prices, the districts, the cost, and the buttons that send it or call it off.
+    // 競合の値段 (tasks/m1-compprice): the category's products on our shelf, our price tag and the five nearby stores' prices.
+    // A price below ours is in amber; a store that does not sell the category shows 「－」. M1's tables do not move.
+    void drawCompetitors(const VisibleStore& store) {
+        const bool visible = beginWindow(Window::Competitors);
+        if (visible) {
+            const float em = ImGui::GetFontSize();
+            if (competitorsCategory_.empty() && !data_.categories.empty()) competitorsCategory_ = data_.categories.front().id;
+            const CategoryDef* picked = data_.category(competitorsCategory_);
+            ImGui::SetNextItemWidth((std::min)(ImGui::GetContentRegionAvail().x, em * 12.0f));
+            if (ImGui::BeginCombo("##competitorsCategory", picked ? picked->label.c_str() : "")) {
+                for (const CategoryDef& c : data_.categories)
+                    if (ImGui::Selectable((c.label + "##" + c.id).c_str(), picked == &c)) competitorsCategory_ = c.id;
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            ImGui::TextDisabled("近くの5店の値段（棚にある商品。自店より安い値段は色つき）");
+            const CompetitorTable table = competitorTable(data_, store, competitorsCategory_);
+            const int columns = 2 + static_cast<int>(table.columns.size());
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            const float notesHeight = ImGui::GetTextLineHeightWithSpacing() * static_cast<float>(table.columns.size());
+            const float tableHeight = (std::max)(kMinTableHeight, avail.y - notesHeight - ImGui::GetStyle().ItemSpacing.y);
+            const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY;
+            if (ImGui::BeginTable("competitors", columns, flags, ImVec2((std::max)(50.0f, avail.x), tableHeight))) {
+                ImGui::TableSetupScrollFreeze(0, 1);
+                ImGui::TableSetupColumn("商品", ImGuiTableColumnFlags_WidthStretch);
+                ImGui::TableSetupColumn("自店", ImGuiTableColumnFlags_WidthFixed, em * 3.6f);
+                for (const CompetitorColumn& column : table.columns)
+                    ImGui::TableSetupColumn((column.name + "\n" + column.distance).c_str(), ImGuiTableColumnFlags_WidthFixed, em * 5.4f);
+                ImGui::TableHeadersRow();
+                const ImVec4 cheaper = ImGui::ColorConvertU32ToFloat4(uiTone(UiTone::Amber));
+                for (const CompetitorPriceRow& row : table.rows) {
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(row.name.c_str());
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(yenText(row.ours).c_str());
+                    for (const Yen price : row.prices) {
+                        ImGui::TableNextColumn();
+                        if (price <= 0) ImGui::TextDisabled("－");
+                        else if (price < row.ours) ImGui::TextColored(cheaper, "%s", yenText(price).c_str());
+                        else ImGui::TextUnformatted(yenText(price).c_str());
+                    }
+                }
+                ImGui::EndTable();
+            }
+            for (const CompetitorColumn& column : table.columns) ImGui::TextDisabled("%s：%s", column.name.c_str(), column.strategy.c_str());
+        }
+        ImGui::End();
+    }
+
     void drawFlyer(const VisibleStore& store) {
         const bool visible = beginWindow(Window::Flyer);
         if (visible) {
@@ -1098,7 +1178,8 @@ private:
     void openGuideWindow(const std::string& name) {
         if (name == "orders") {
             open_[indexOf(Window::Orders)] = true;
-            open_[indexOf(Window::Flyer)] = false;   // the two share a place
+            open_[indexOf(Window::Flyer)] = false;   // the three share a place
+            open_[indexOf(Window::Competitors)] = false;
         } else if (name == "products") {
             open_[indexOf(Window::Products)] = true;
         } else if (name == "staff") {
@@ -1878,6 +1959,7 @@ private:
     std::vector<FlyerItem> flyerDraft_;            // the flyer being made (tasks/m1-flyer): not the game's until sent
     std::vector<std::string> flyerDistricts_;
     std::string flyerCategory_, flyerProduct_;
+    std::string competitorsCategory_;      // the competitors window's category (tasks/m1-compprice)
     int flyerPrice_ = 0;
     bool flyerError_ = false;
     bool productsError_ = false, ordersError_ = false, deskError_ = false;
@@ -1907,7 +1989,7 @@ private:
 
 std::vector<std::string> uiSceneNames() {
     return {"title", "desk-day1", "game-month", "causal-day1", "experiment-result", "staff-day2", "markdown-week", "flyer-week", "goals-month",
-            "assort-day2"};
+            "assort-day2", "competitors-day1"};
 }
 
 std::unique_ptr<UiApp> makeUiApp(const UiAppConfig& config, std::string& error) {
