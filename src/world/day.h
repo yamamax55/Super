@@ -35,6 +35,9 @@ struct DayResult {
     Yen flyer = 0;                               // the flyer paid today (tasks/m1-flyer)
 };
 
+// Monday's step (tasks/m3-rivals): every competitor decides its price index and sale for the week (world/rivals.h), seeing our
+// price image and the categories on this week's flyer. Called by startMorning on Mondays after the flyer of the week is set.
+void decideRivals(const GameData& data, std::uint64_t seed, WorldState& w);
 // Morning steps 1-3: receive the orders, discard the expired lots, fix the weather. phase becomes 0 (the desk).
 void startMorning(const GameData& data, std::uint64_t seed, WorldState& w, DayResult& out);
 // Business and closing (sections 2.3, 4.1-4.6, 6): the three bands (visits, purchases, FIFO stock), the reputation's move,

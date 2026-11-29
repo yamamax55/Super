@@ -9,6 +9,7 @@
 #include <vector>
 #include "core/game_data.h"
 #include "world/public.h"
+#include "world/rivals.h"
 
 namespace sm {
 
@@ -35,6 +36,9 @@ struct WorldState {
     // The products taken off the shelf (tasks/m1-assort): none of them is chosen or marked down; their lots stay until they
     // expire. Empty: every product is on the shelf.
     std::set<std::string> offShelf;
+    // The competitors' price indexes and this week's sales (tasks/m3-rivals), competitor id -> state. Decided each Monday
+    // morning; whether one is open comes from the day and its openDay (not kept).
+    std::map<std::string, RivalState> rivals;
     bool gameOver = false;
 };
 

@@ -62,6 +62,10 @@ std::vector<std::string> competitorProblems(const std::vector<CompetitorDef>& co
     return problems;
 }
 
+int startIndexPermille(const CompetitorDef& competitor) {
+    return static_cast<int>(std::lround(competitor.priceIndex * 1000.0));
+}
+
 double competitorStartWeight(const CompetitorDef& competitor, const SegmentDef& segment, const std::string& districtId) {
     const auto km = competitor.districtKm.find(districtId);
     return std::exp(competitor.baseAttraction - segment.distCoef * (km != competitor.districtKm.end() ? km->second : 0.0));
@@ -69,13 +73,25 @@ double competitorStartWeight(const CompetitorDef& competitor, const SegmentDef& 
 
 double homeWeight(const GameData& data, const SegmentDef& segment, const std::string& districtId) {
     double weight = std::exp(data.store.outsideAttraction);
-    for (const CompetitorDef& competitor : data.competitors) weight -= competitorStartWeight(competitor, segment, districtId);   // id order
+    for (const CompetitorDef& competitor : data.competitors) {   // id order; a store that opens later is not there at the start
+        if (competitor.openDay <= 0) weight -= competitorStartWeight(competitor, segment, districtId);
+    }
     return weight;
 }
 
 std::vector<std::string> competitorShareProblems(const GameData& data) {
     std::vector<std::string> problems;
     for (const CompetitorDef& competitor : data.competitors) {
+        // The weekly moves (tasks/m3-rivals): a known policy, a floor between 1 and its first index, a day 0 or later.
+        static const char* const kPolicies[] = {"discount", "follow", "premium", "react", "steady", "weekly_sale"};
+        bool known = false;
+        for (const char* policy : kPolicies) known = known || competitor.policy == policy;
+        if (!known) problems.push_back(problemStart(competitor) + "unknown policy \"" + competitor.policy + "\"");
+        const long long first = std::llround(competitor.priceIndex * 1000.0);
+        if (competitor.minIndex < 1 || competitor.minIndex > first) {
+            problems.push_back(problemStart(competitor) + "minIndex must be within 1..its first index (" + std::to_string(first) + ")");
+        }
+        if (competitor.openDay < 0) problems.push_back(problemStart(competitor) + "openDay must be 0 or more");
         for (const DistrictDef& district : data.districts) {
             const auto km = competitor.districtKm.find(district.id);
             if (km == competitor.districtKm.end()) {

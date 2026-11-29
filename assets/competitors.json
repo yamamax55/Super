@@ -10,7 +10,10 @@
       "baseAttraction": -1.2,
       "priceIndex": 1.0,
       "categories": [],
-      "categoryIndex": {}
+      "categoryIndex": {},
+      "policy": "weekly_sale",
+      "minIndex": 950,
+      "openDay": 0
     },
     {
       "id": "c02",
@@ -25,7 +28,10 @@
         "vegetable", "meat", "dairy", "chilled", "bread", "rice",
         "seasoning", "noodle", "snack", "beverage", "frozen", "household"
       ],
-      "categoryIndex": {"frozen": 0.9}
+      "categoryIndex": {"frozen": 0.9},
+      "policy": "discount",
+      "minIndex": 800,
+      "openDay": 0
     },
     {
       "id": "c03",
@@ -37,7 +43,10 @@
       "baseAttraction": -2.8,
       "priceIndex": 0.9,
       "categories": [],
-      "categoryIndex": {}
+      "categoryIndex": {},
+      "policy": "follow",
+      "minIndex": 820,
+      "openDay": 0
     },
     {
       "id": "c04",
@@ -52,7 +61,10 @@
         "vegetable", "fruit", "meat", "fish", "deli", "dairy", "chilled",
         "bread", "rice", "seasoning", "noodle", "snack", "beverage", "frozen"
       ],
-      "categoryIndex": {"fruit": 1.1}
+      "categoryIndex": {"fruit": 1.1},
+      "policy": "premium",
+      "minIndex": 1150,
+      "openDay": 0
     },
     {
       "id": "c05",
@@ -64,7 +76,25 @@
       "baseAttraction": -3.6,
       "priceIndex": 0.92,
       "categories": ["beverage", "household", "snack"],
-      "categoryIndex": {"household": 0.9}
+      "categoryIndex": {"household": 0.9},
+      "policy": "react",
+      "minIndex": 850,
+      "openDay": 0
+    },
+    {
+      "id": "c06",
+      "name": "まいにちバスケット",
+      "strategy": "駅前の小さな店。品数は少ないが近い",
+      "note": "150 日目に開店する（M3 の出店のシナリオ）",
+      "distanceKm": 0.4,
+      "districtKm": {"danchi": 1.5, "east": 0.7, "north": 2.5, "station": 0.2},
+      "baseAttraction": -3.8,
+      "priceIndex": 1.0,
+      "categories": ["beverage", "bread", "chilled", "dairy", "deli", "frozen", "noodle", "snack"],
+      "categoryIndex": {},
+      "policy": "steady",
+      "minIndex": 1000,
+      "openDay": 150
     }
   ]
 }

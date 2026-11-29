@@ -354,8 +354,8 @@ public:
             const CompetitorTable table = competitorTable(data_, visibleStore(*game_), "beverage");
             int cheaper = 0;
             for (const CompetitorPriceRow& row : table.rows) cheaper += row.cheaperStores;
-            if (table.columns.size() != 5u || table.rows.empty() || cheaper == 0)
-                problems.push_back("competitors-day1: the table has not five stores, no product or no price below ours");
+            if (table.columns.size() != data_.competitors.size() || table.rows.empty() || cheaper == 0)
+                problems.push_back("competitors-day1: the table has not every store, no product or no price below ours");
         }
         if (assort) {
             const VisibleStore store = visibleStore(*game_);
@@ -1862,7 +1862,7 @@ private:
                                       + std::to_string(obs.days.size()) + "|" + beliefsKey(current);
                     for (const std::string& id : store.offShelf) key += "|" + id;   // the shelf changes the answer (m1-assort)
                     if (key != whatIfKey_) {
-                        whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh, store.offShelf);
+                        whatIfResult_ = whatIfPrice(data_, current, obs, beliefSeed(*game_), whatIfProduct_, now, fresh, store.offShelf, store.rivals);
                         whatIfKey_ = key;
                     }
                     const WhatIfModel model = whatIfModel(whatIfResult_);

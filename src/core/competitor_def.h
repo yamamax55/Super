@@ -14,6 +14,9 @@ struct CompetitorDef {
     double priceIndex = 1.0;                   // its prices against our standard prices
     std::vector<std::string> categories;       // the categories it sells; empty: all
     std::map<std::string, double> categoryIndex;   // category id -> a further index (default 1)
+    std::string policy = "steady";   // follow | weekly_sale | discount | premium | react | steady (tasks/m3-rivals)
+    int minIndex = 1000;             // the lowest price index it goes to, per mille
+    int openDay = 0;                 // the day it opens (0: open from the start)
 };
 
 }  // namespace sm

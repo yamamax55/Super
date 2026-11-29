@@ -50,6 +50,10 @@ std::vector<EffectUse> effectUses(const GameData& data, const std::string& produ
             if (reaches(data, e, "", true)) uses.push_back(EffectUse{&e, sourceKey(e, "", "")});
         } else if (e.target == "store_attraction") {
             if (reaches(data, e, "", false)) uses.push_back(EffectUse{&e, sourceKey(e, "", "")});
+        } else if (e.target == "comp_attraction") {
+            // The competitors' moves (tasks/m3-rivals): one part for the effect over every competitor (the swap renames its
+            // source, so all the competitors' causes take the day's values together).
+            if (reaches(data, e, "", false) && !data.competitors.empty()) uses.push_back(EffectUse{&e, sourceKey(e, "", "")});
         } else if (!category.empty() && e.target == "category_rate") {
             if (reaches(data, e, category, true)) uses.push_back(EffectUse{&e, sourceKey(e, "", category)});
         } else if (!productId.empty() && e.target == "utility") {

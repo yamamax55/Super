@@ -28,14 +28,14 @@ TEST_CASE("testDataValidationCollectsAll") {
         CHECK(result.data.categories.size() == 15);
         CHECK(result.data.segments.size() == 6);
         CHECK(result.data.districts.size() == 4);
-        CHECK(result.data.competitors.size() == 5);   // tasks/m1-compprice
+        CHECK(result.data.competitors.size() == 6);   // tasks/m1-compprice; c06 from tasks/m3-rivals
 
         // The competitors' problems are collected with the others (tasks/m1-compprice).
         sm::GameData rivals = result.data;
-        rivals.competitors.front().priceIndex = 0.0;
+        rivals.competitors.front().name.clear();   // (priceIndex 0 would also break its minIndex: m3-rivals)
         const std::vector<std::string> rivalProblems = sm::validateGameData(rivals);
         REQUIRE(rivalProblems.size() == 1u);
-        CHECK(lists(rivalProblems, "competitor \"" + rivals.competitors.front().id + "\": priceIndex is 0 or less"));
+        CHECK(lists(rivalProblems, "competitor \"" + rivals.competitors.front().id + "\": the name is empty"));
 
         // The competitors in the choice of store (tasks/m3-compete): a distance for every district, a distCoef of 0 or more,
         // and room left for staying home.
@@ -48,6 +48,17 @@ TEST_CASE("testDataValidationCollectsAll") {
         far = result.data;
         far.segments.front().distCoef = -1.0;   // the competitors weigh more as well: at least the distCoef line
         CHECK(lists(sm::validateGameData(far), "segment \"" + far.segments.front().id + "\": distCoef must be 0 or more"));
+        // The weekly moves (tasks/m3-rivals): a known policy, a floor within the first index, a day 0 or later.
+        far = result.data;
+        far.competitors.back().policy = "dance";
+        far.competitors.back().minIndex = 2000;
+        far.competitors.back().openDay = -1;
+        farProblems = sm::validateGameData(far);
+        const std::string last = "competitor \"" + far.competitors.back().id + "\": ";
+        CHECK(farProblems.size() == 3u);
+        CHECK(lists(farProblems, last + "unknown policy \"dance\""));
+        CHECK(lists(farProblems, last + "minIndex must be within 1..its first index (1000)"));
+        CHECK(lists(farProblems, last + "openDay must be 0 or more"));
         far = result.data;
         far.store.outsideAttraction = -3.0;     // less than the competitors alone weigh: nothing left for staying home
         farProblems = sm::validateGameData(far);
