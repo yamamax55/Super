@@ -54,6 +54,9 @@ double expectedVisits(const GameData& data, const Coefs& coefs, const Causes& ca
     // The other choices (tasks/m3-compete): each competitor by its distance and price move, and staying home.
     double others = homeWeight(data, *seg, district);
     for (const CompetitorDef& competitor : data.competitors) {   // id order
+        // Open or not (tasks/m3-rivals): the cause comp.open[k], or when a record lacks it, open from the start.
+        const auto open = causes.find("comp.open[" + competitor.id + "]");
+        if (open != causes.end() ? open->second < 0.5 : competitor.openDay > 0) continue;
         others += competitorStartWeight(competitor, *seg, district)
                 * std::exp(targetSum(data, coefs, causes, "comp_attraction", segment, "", "", kNoBand, "", competitor.id));
     }

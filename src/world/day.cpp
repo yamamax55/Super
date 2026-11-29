@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <set>
 #include "core/rng.h"
 #include "model/demand.h"
 #include "model/queue.h"
@@ -61,9 +62,18 @@ Causes dayCauses(const GameData& data, const WorldState& w, const Weather& weath
     causes["weather.temp"] = static_cast<double>(weather.maxTemp - 20);
     causes["cal.weekend"] = isWeekend(data.calendar, w.day) ? 1.0 : 0.0;
     causes["cal.payday"] = isPaydayEffect(data.calendar, w.day) ? 1.0 : 0.0;
-    // Each competitor's price move: ln(its price index / its first one) (tasks/m3-compete). 0 until the competitors move their
-    // prices (M3 stage B); a cause missing from a record reads as 0 too, so it is no move.
-    for (const CompetitorDef& competitor : data.competitors) causes["comp.price_move[" + competitor.id + "]"] = 0.0;
+    // The competitors (tasks/m3-compete, m3-rivals): whether each is open, its price move ln(index / first index), whether it
+    // holds a sale this week, and per category how many open stores hold a sale on it. A store not open moves nothing.
+    for (const CompetitorDef& competitor : data.competitors) {   // id order
+        const bool open = rivalOpen(competitor, w.day);
+        const auto state = w.rivals.find(competitor.id);
+        const RivalState rival = state != w.rivals.end() ? state->second : RivalState{startIndexPermille(competitor), ""};
+        causes["comp.open[" + competitor.id + "]"] = open ? 1.0 : 0.0;
+        causes["comp.price_move[" + competitor.id + "]"] =
+            open ? std::log(static_cast<double>(rival.indexPermille) / static_cast<double>(startIndexPermille(competitor))) : 0.0;
+        causes["comp.sale[" + competitor.id + "]"] = open && !rival.saleCategory.empty() ? 1.0 : 0.0;
+        if (open && !rival.saleCategory.empty()) causes["comp.sale_cat[" + rival.saleCategory + "]"] += 1.0;
+    }
 
     // Every price tag over the base price, and their mean: the store's price image.
     double ratioSum = 0.0;
@@ -112,6 +122,25 @@ Causes dayCauses(const GameData& data, const WorldState& w, const Weather& weath
     return causes;
 }
 
+void decideRivals(const GameData& data, std::uint64_t seed, WorldState& w) {
+    // What the competitors see of us: the price image (as the cause price.image) and the categories on this week's flyer.
+    RivalInputs inputs;
+    double ratioSum = 0.0;
+    for (const ProductDef& p : data.products) ratioSum += static_cast<double>(priceOf(w, p)) / static_cast<double>(p.basePrice);
+    inputs.ourPriceImage = data.products.empty() ? 1.0 : ratioSum / static_cast<double>(data.products.size());
+    if (w.flyerNow.on(w.day)) {
+        std::set<std::string> categories;
+        for (const FlyerItem& item : w.flyerNow.items)
+            if (const ProductDef* p = data.product(item.productId)) categories.insert(p->category);
+        inputs.ourFlyerCategories.assign(categories.begin(), categories.end());   // id order
+    }
+    for (const CompetitorDef& competitor : data.competitors) {   // id order
+        const auto state = w.rivals.find(competitor.id);
+        const RivalState now = state != w.rivals.end() ? state->second : RivalState{startIndexPermille(competitor), ""};
+        w.rivals[competitor.id] = decideRival(competitor, now, inputs, data.categories, seed, w.day);
+    }
+}
+
 void startMorning(const GameData& data, std::uint64_t seed, WorldState& w, DayResult& out) {
     out = DayResult{};   // the new day's record
     w.phase = 0;
@@ -122,6 +151,8 @@ void startMorning(const GameData& data, std::uint64_t seed, WorldState& w, DayRe
         w.flyerNow = w.flyerNext;
         w.flyerNext = Flyer{};
     }
+    // Monday: each competitor decides its week (tasks/m3-rivals), after our flyer of the week is in place.
+    if (weekdayOfDay(data.calendar, w.day) == 0) decideRivals(data, seed, w);
     out.discards = discardExpired(w);
     for (const Discard& d : out.discards) out.waste += d.cost;
     out.weather = weatherOfDay(data, seed, w.day);

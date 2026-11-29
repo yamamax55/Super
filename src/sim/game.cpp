@@ -12,6 +12,7 @@
 #include <set>
 #include <sstream>
 
+#include "core/competitors.h"
 #include "core/rng.h"
 #include "observe/record.h"
 #include "world/hidden.h"
@@ -22,7 +23,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 10;   // docs/versions.md (10: the products off the shelf, tasks/m1-assort)
+constexpr int kSaveVersion = 11;   // docs/versions.md (11: the competitors' weekly state, tasks/m3-rivals)
 
 class Game {
 public:
@@ -84,6 +85,29 @@ void raiseNotices(Game& g, const DayResult& r) {
     else if (g.world.cash < g.data.store.rentPerMonth / 2) g.notices.push_back(Notice{r.day, "資金が残りわずかです。", true});
     const Date d = dateOfDay(g.data.calendar, g.world.day);
     if (d.day == 1) g.notices.push_back(Notice{r.day, "月が替わりました。帳簿で先月の損益を見られます。", true});
+}
+
+// The morning's news of the competitors (tasks/m3-rivals): an opening 14 days ahead and on its day, and on a Monday each open
+// store's sale and price move against the week before.
+void rivalNotices(Game& g, const std::map<std::string, RivalState>& before) {
+    const int day = g.world.day;
+    for (const CompetitorDef& k : g.data.competitors) {   // id order
+        if (k.openDay > 0 && day == k.openDay - 14) {
+            g.notices.push_back(Notice{day, k.name + " が " + dateText(g.data.calendar, k.openDay) + " に開店します。", true});
+        }
+        if (k.openDay > 0 && day == k.openDay) g.notices.push_back(Notice{day, k.name + " が今日開店しました。", true});
+        if (!rivalOpen(k, day) || weekdayOfDay(g.data.calendar, day) != 0) continue;
+        const auto now = g.world.rivals.find(k.id);
+        const auto was = before.find(k.id);
+        if (now == g.world.rivals.end()) continue;
+        if (!now->second.saleCategory.empty()) {
+            const CategoryDef* c = g.data.category(now->second.saleCategory);
+            g.notices.push_back(Notice{day, k.name + " が今週、" + (c ? c->label : now->second.saleCategory) + "の特売をしています。", false});
+        }
+        if (was != before.end() && now->second.indexPermille != was->second.indexPermille) {
+            g.notices.push_back(Notice{day, k.name + (now->second.indexPermille < was->second.indexPermille ? " が値下げしました。" : " が値上げしました。"), false});
+        }
+    }
 }
 
 // The month closed by the day just run (tasks/m1-goals): its goals, and at the scenario's deadline the end. A game whose cash ran
@@ -159,6 +183,26 @@ bool flyerFrom(const GameData& data, const json& j, Flyer& f) {
     return ok;
 }
 
+// The competitors' states in the save (tasks/m3-rivals): {id: [index per mille, sale category]}.
+json rivalsJson(const std::map<std::string, RivalState>& rivals) {
+    json j = json::object();
+    for (const auto& [id, state] : rivals) j[id] = json::array({state.indexPermille, state.saleCategory});
+    return j;
+}
+// The competitors' states of a save; false unless they are exactly the data's competitors, each index within its minIndex and
+// its first index, and each sale on a category it sells.
+bool rivalsFrom(const GameData& data, const json& j, std::map<std::string, RivalState>& rivals) {
+    if (!j.is_object() || j.size() != data.competitors.size()) return false;
+    for (const CompetitorDef& k : data.competitors) {
+        const json& row = j.at(k.id);
+        RivalState state{row.at(0).get<int>(), row.at(1).get<std::string>()};
+        if (state.indexPermille < k.minIndex || state.indexPermille > startIndexPermille(k)) return false;
+        if (!state.saleCategory.empty() && (!data.category(state.saleCategory) || !sellsCategory(k, state.saleCategory))) return false;
+        rivals[k.id] = state;
+    }
+    return true;
+}
+
 json saveBody(const Game& g) {
     json j;
     j["format"] = "super-save";
@@ -171,7 +215,7 @@ json saveBody(const Game& g) {
                   {"openMinute", w.openMinute}, {"closeMinute", w.closeMinute}, {"registers", w.registers},
                   {"stockers", w.stockers}, {"shelfGapPrev", w.shelfGapPrev},
                   {"markdown", w.markdown}, {"flyerNow", flyerJson(w.flyerNow)}, {"flyerNext", flyerJson(w.flyerNext)},
-                  {"offShelf", w.offShelf}};
+                  {"offShelf", w.offShelf}, {"rivals", rivalsJson(w.rivals)}};
     json lots = json::array();
     for (const auto& l : w.lots) lots.push_back({l.productId, l.qty, l.receivedDay, l.expiryDay, l.unitCost});
     j["lots"] = lots;
@@ -281,6 +325,7 @@ GamePtr newGame(const GameData& data, std::uint64_t seed, GameMode mode) {
         g->world.stockers[band] = data.store.startStockers[band];
     }
     initialStock(*g);
+    for (const CompetitorDef& k : data.competitors) g->world.rivals[k.id] = RivalState{startIndexPermille(k), ""};   // m3-rivals
     g->guideDone.assign(data.scenario.guidance.size(), false);
     g->mode = mode;
     if (mode == GameMode::Causal) {
@@ -328,6 +373,11 @@ VisibleStore visibleStore(const Game& g) {
     v.flyerNow = g.world.flyerNow.on(g.world.day) ? g.world.flyerNow : Flyer{};
     v.flyerNext = g.world.flyerNext;
     v.offShelf = g.world.offShelf;
+    for (const CompetitorDef& k : g.data.competitors) {
+        const auto state = g.world.rivals.find(k.id);
+        if (state == g.world.rivals.end()) continue;
+        v.rivals[k.id] = RivalView{state->second.indexPermille, state->second.saleCategory, rivalOpen(k, g.world.day)};
+    }
     v.staffCount = g.data.store.staffCount;
     v.maxHoursPerDay = g.data.store.maxHoursPerDay;
     return v;
@@ -536,7 +586,9 @@ int advance(Game& g, AdvanceMode mode) {
         ++days;
         markGuide(g, "advance");
         if (g.world.gameOver) break;
+        const std::map<std::string, RivalState> rivalsBefore = g.world.rivals;
         beginDay(g);
+        rivalNotices(g, rivalsBefore);
         if (mode == AdvanceMode::OneDay) break;
         if (mode == AdvanceMode::ToWeekEnd && weekdayOfDay(g.data.calendar, g.world.day) == 0) break;   // the Monday morning
         bool stop = false;
@@ -610,6 +662,10 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         for (const CategoryDef& category : data.categories) shelvesFit = shelvesFit && shelvedIn(data, g->world, category.id) <= category.slots;
         if (!shelvesFit) {
             error = "保存の品揃えが正しくありません";
+            return nullptr;
+        }
+        if (!rivalsFrom(data, w.at("rivals"), g->world.rivals)) {   // tasks/m3-rivals
+            error = "保存の競合の店が正しくありません";
             return nullptr;
         }
         if (!flyerFrom(data, w.at("flyerNow"), g->world.flyerNow) || !flyerFrom(data, w.at("flyerNext"), g->world.flyerNext)) {

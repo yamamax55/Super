@@ -304,6 +304,9 @@ void readCompetitors(const json& doc, GameData& data) {
         competitor.distanceKm = getNumber(row, "distanceKm", place);
         competitor.priceIndex = getNumber(row, "priceIndex", place);
         competitor.baseAttraction = getNumber(row, "baseAttraction", place);
+        competitor.policy = getText(row, "policy", place);
+        competitor.minIndex = static_cast<int>(getInteger(row, "minIndex", place));
+        competitor.openDay = static_cast<int>(getInteger(row, "openDay", place));
         const json& km = field(row, "districtKm", place);
         if (!km.is_object()) fail(fieldAt(place, "districtKm") + " is not an object");
         for (auto it = km.begin(); it != km.end(); ++it)

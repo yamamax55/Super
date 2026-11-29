@@ -6,6 +6,8 @@
 #include <string>
 
 #include "model/demand.h"
+#include "sim/autoplay.h"
+#include "sim/public.h"
 #include "test_paths.h"
 #include "world/day.h"
 
@@ -25,7 +27,7 @@ bool close(double a, double b) { return std::fabs(a - b) <= 1e-12 * std::fabs(b)
 // them back.
 TEST_CASE("testCompetitorShare") {
     const GameData& data = competeData();
-    REQUIRE(data.competitors.size() == 5u);
+    REQUIRE(data.competitors.size() == 6u);   // c06 opens on day 150 (m3-rivals)
     GameData alone = data;
     alone.competitors.clear();   // the outside alone, as in M1
     const Coefs coefs{{"eff_comp_price_attr", -2.0}};
@@ -71,4 +73,52 @@ TEST_CASE("testCompetitorShare") {
         }
         CHECK_MESSAGE(nearLoss > farLoss, s.id);
     }
+}
+
+// R (tasks/m3-rivals): the Monday decisions reach the day's causes, the store that follows our prices answers a price cut, and
+// the store that opens later is out of the choice before its day and in it from then, announced 14 days ahead.
+TEST_CASE("testRivalsInTheWorld") {
+    GameData data = competeData();
+    data.store.startCash = 10000000000;   // the run must reach day 151 whatever the balance of the automatic orders
+    auto g = newGame(data, 31);
+    REQUIRE(weekdayOfDay(data.calendar, 4) == 0);   // day 0 is a Thursday: day 4 is the first Monday
+    for (const ProductDef& p : data.products) REQUIRE(setPrice(*g, p.id, p.basePrice * 85 / 100).accepted);   // image 0.85
+    CHECK(visibleStore(*g).rivals.at("c03").indexPermille == 900);
+    for (int i = 0; i < 5; ++i) advance(*g, AdvanceMode::OneDay);   // the business of days 0..4
+    const VisibleStore store = visibleStore(*g);
+    CHECK(store.rivals.at("c03").indexPermille == 890);         // 0.85 is at least 0.01 under 0.90
+    CHECK_FALSE(store.rivals.at("c01").saleCategory.empty());   // a sale every week
+    CHECK_FALSE(store.rivals.at("c06").open);
+    const ObsLog& log = observations(*g);
+    REQUIRE(log.causes.size() == 5u);
+    const Causes& before = log.causes[3].causes;   // Sunday: the start states
+    const Causes& monday = log.causes[4].causes;
+    CHECK(before.at("comp.price_move[c03]") == 0.0);
+    CHECK(monday.at("comp.price_move[c03]") == doctest::Approx(std::log(0.89 / 0.9)));
+    CHECK(monday.at("comp.sale[c01]") == 1.0);
+    CHECK(monday.at("comp.sale_cat[" + store.rivals.at("c01").saleCategory + "]") >= 1.0);
+    CHECK(monday.at("comp.open[c06]") == 0.0);
+
+    // c06 opens on day 150: announced on day 136, in the causes from its day, and it takes visitors from us when it opens.
+    // Our prices go back to the standard first.
+    for (const ProductDef& p : data.products) REQUIRE(setPrice(*g, p.id, p.basePrice).accepted);
+    while (visibleStore(*g).day < 151 && !visibleStore(*g).gameOver) {
+        autoMorning(*g, false, 31);
+        advance(*g, AdvanceMode::OneDay);
+    }
+    REQUIRE_FALSE(visibleStore(*g).gameOver);
+    bool announced = false, opened = false;
+    for (const Notice& n : notices(*g)) {
+        announced = announced || (n.day == 136 && n.text.find("開店します") != std::string::npos);
+        opened = opened || (n.day == 150 && n.text.find("開店しました") != std::string::npos);
+    }
+    CHECK(announced);
+    CHECK(opened);
+    CHECK(observations(*g).causes[149].causes.at("comp.open[c06]") == 0.0);
+    CHECK(observations(*g).causes[150].causes.at("comp.open[c06]") == 1.0);
+    Causes closed = observations(*g).causes[150].causes;
+    closed["comp.open[c06]"] = 0.0;
+    const Coefs coefs{{"eff_comp_price_attr", -2.0}};
+    CHECK(expectedVisits(data, coefs, observations(*g).causes[150].causes, "young_single", "station", 1)
+          < expectedVisits(data, coefs, closed, "young_single", "station", 1));
 }

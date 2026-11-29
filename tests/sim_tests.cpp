@@ -97,6 +97,9 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     CHECK(visibleStore(*b).markdown.at("vegetable") == 30);
     CHECK(visibleStore(*b).flyerNext.items.size() == 1u);
     CHECK(visibleStore(*b).offShelf.count("u_002") == 1);
+    // The competitors' week at the save (tasks/m3-rivals): a sale is running, so the state is not the start one.
+    REQUIRE_FALSE(visibleStore(*a).rivals.at("c01").saleCategory.empty());
+    CHECK(visibleStore(*b).rivals.at("c01").saleCategory == visibleStore(*a).rivals.at("c01").saleCategory);
     CHECK(visibleStore(*b).offShelf.count("u_008") == 0);
     playDays(*a, 10, 11);
     playDays(*b, 10, 11);
@@ -278,6 +281,10 @@ TEST_CASE("testSaveRejectsMismatch") {
         // tasks/m1-assort: the products off the shelf must be known, and no category may hold more than its slots (8 on 7).
         {"shelf-unknown.json", [](nlohmann::json& j) { j["world"]["offShelf"].push_back("u_999"); }},
         {"shelf-over.json", [](nlohmann::json& j) { j["world"]["offShelf"] = nlohmann::json::array(); }},
+        // tasks/m3-rivals: the competitors' states must be the data's stores, within their indexes and selling their sales.
+        {"rival-index.json", [](nlohmann::json& j) { j["world"]["rivals"]["c03"][0] = 100; }},
+        {"rival-unknown.json", [](nlohmann::json& j) { j["world"]["rivals"]["c99"] = {1000, ""}; }},
+        {"rival-sale.json", [](nlohmann::json& j) { j["world"]["rivals"]["c05"][1] = "meat"; }},
     };
     for (const Bad& b : bad) {
         const std::string f = rewrittenSave(good, b.edit, b.name);

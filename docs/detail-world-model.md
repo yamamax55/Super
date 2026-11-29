@@ -254,6 +254,7 @@ sold[p,b] = min(want[p,b], stock[p])
 - `assets-src/competitors.csv` の5店。M1 は値段の指数を固定し、`store_attraction` の基準の値と距離だけで取り合う。チラシと AI は M3。
 - `comp.price_index[k]` は真の世界では毎日あるが、観測に出るのは「競合のチラシ」を買った週だけ。
 - m1-compprice の実装（上の2行から変えた）：M1 は競合を真の世界に入れない。来店の式は今までどおり「外の店」の1本（`outsideAttraction`）。表が固定のうちは、5店に分けても定数が増えるだけで遊びが変わらないため（`tasks/m1-compprice/progress.md` の比べ）。M1 の競合は `assets/competitors.json` の値段の表だけで、商品の値段 = 基準の値段 × 店の指数 × カテゴリの指数を、100 円未満は円に、100 円以上は 10 円に丸めて 2 円引いたもの（扱わないカテゴリは売らない）。表は見えるデータで、見るのに費用はかからない（観測の購入・見た日の記録は M3）。M3 で値段が動くときに、上の2行のとおり来店の取り合いと `comp.price_index[k]` を入れる。
+- m3-rivals の実装：毎週月曜の朝（自店のチラシの切り替えの後）に、各店が方針（`competitors.json` の `policy`）で値段の指数（千分率の整数、`minIndex`〜初めの指数）と今週の特売のカテゴリを決める（`world/rivals.cpp` の `decideRival`。引きは `draw(seed, "rival"/"rival2", 店, 日)` だけ）。方針の表は `tasks/m3-rivals/task.md`。原因は `comp.open[k]`・`comp.price_move[k]`・`comp.sale[k]`・`comp.sale_cat[c]`（見える）、効果は `eff_comp_sale_attr`（特売の週はその店の重みが上がる）と `eff_comp_sale_cat`（特売のカテゴリは自店で売れにくい）。開店の前の店（`openDay`）は取り合いに入らず、「家で済ませる」の重みは初めから開いている店だけで合わせる。6店目 c06 は 150 日目に開店し、14 日前と当日に知らせる。保存の版 11（`world.rivals`）。
 
 ## 8 M1 の効果の表（初めの案）
 
@@ -319,3 +320,4 @@ sold[p,b] = min(want[p,b], stock[p])
 - v0.4（2026-11-29）：品揃え（§4.3、m1-assort）。
 - v0.5（2026-11-29）：M1 の競合は値段の表だけにした（§7、m1-compprice）。
 - v0.6（2026-11-29）：競合の取り合いの式（§4.1・§3.3、m3-compete）。
+- v0.7（2026-11-29）：競合の週の判断（§7、m3-rivals）。

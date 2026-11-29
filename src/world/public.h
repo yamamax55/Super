@@ -19,6 +19,8 @@ struct Flyer {
     Yen cost = 0;                         // paid at the closing of startDay
     bool on(int day) const { return startDay >= 0 && day >= startDay && day < startDay + 7; }
 };
+// A nearby store as the player sees it (tasks/m3-rivals): its price index per mille, this week's sale ("" none), open or not.
+struct RivalView { int indexPermille = 1000; std::string saleCategory; bool open = true; };
 struct VisibleStore {
     int day = 0;
     std::string dateText;              // UTF-8
@@ -34,6 +36,7 @@ struct VisibleStore {
     std::map<std::string, int> markdown;       // categoryId -> the markdown before closing, 1..90 % (tasks/m1-markdown)
     Flyer flyerNow, flyerNext;                 // this week's flyer and the one planned for next Monday (tasks/m1-flyer)
     std::set<std::string> offShelf;            // the products taken off the shelf (tasks/m1-assort)
+    std::map<std::string, RivalView> rivals;   // competitor id -> what it does this week (tasks/m3-rivals)
     int staffCount = 0, maxHoursPerDay = 0;
     bool gameOver = false;
 };
