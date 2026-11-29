@@ -30,6 +30,7 @@
 | M12 | 強めた S の試験が、取り込みと手がかりがあることを確かめず、再開での囮の係数の作り直しを確実には見ない（再レビュー P1） | 3×4＝12 | 直す | 取り込みの受け付けと手がかりの有無を REQUIRE。駐車場の囮の窓の前（118日目）でもう一度保存し、152日目まで比べる |
 | M13 | events.json の行と効果の表の照合が無い（効果が無い・source が違う・同じ効果に本物と囮が混ざる。再レビュー P2） | 1×5＝5 | 直す | `causalDataProblems` に3つの検査と、観測できる効果を指す行の検査。E の行を `testCausalDataProblems` に |
 | M14 | 設計書に古い `eff_decoy_*` の行が残る（再レビューの文書の所見） | — | 直す | `detail-world-model.md` の効果の表、`detail-observation-belief.md` の `hints` の行 |
+| M15 | 2回目の保存→再開の比べ合いの前に、150日目を越えたことを確かめていない（両方が 118〜120 日目に終わると、囮の窓を回さずに合格しうる。確認 P2、推測） | 1×3＝3 | バグ一覧へ | `tasks/bug-list.md` B5。なお `loadGame` の `zeroDecoys` を外した版で、この試験が2か所で落ちることは実行で確かめた（上の表） |
 
 ## 独立レビュー
 | 日時（UTC） | 版 | 対象 | 結果 |
@@ -37,6 +38,7 @@
 | 11-29 01:10 | b0e5a97 | `git diff b36e478 b0e5a97`、観点1・2・4（Sonnet） | P1 2件・P2 2件。`reviews/claude-20261129-0110-independent.md`。前後の版は一致 |
 | 11-29 01:15 | b0e5a97（終わりは 82f923f：間は司令塔のコミット） | 同じ差分の src・tests、観点3（Opus） | P1 4件・P2 2件。`reviews/claude-20261129-0115-save-determinism.md` |
 | 11-29 01:30 | 14cb3e3 | `git diff b0e5a97 14cb3e3` の直した所、観点3（Opus。M1・M6〜M8 が保存・決定性・情報の壁に触れるため） | P1 2件・P2 1件（M11〜M13）。`reviews/claude-20261129-0130-save-determinism-recheck.md`。前後の版は一致。M11・M12 は積 8 以上なので、その直しに絞ってもう一度頼む（下の行） |
+| 11-29 01:40 | 2211e44 | `git diff 14cb3e3 2211e44 -- src tests`、M11・M12 の直しに絞った観点3（Opus） | P2 1件（M15、積3）。`reviews/claude-20261129-0140-save-determinism-recheck2.md`。前後の版は一致 |
 
 ## 未検証事項
 - M11〜M14 の直しの後の版の Actions（このあと）。
