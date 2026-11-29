@@ -62,6 +62,12 @@ std::vector<std::string> competitorProblems(const std::vector<CompetitorDef>& co
     return problems;
 }
 
+Yen competitorPriceAt(const CompetitorDef& competitor, const ProductDef& product, int indexPermille) {
+    CompetitorDef moved = competitor;
+    moved.priceIndex = static_cast<double>(indexPermille) / 1000.0;
+    return competitorPrice(moved, product);
+}
+
 int startIndexPermille(const CompetitorDef& competitor) {
     return static_cast<int>(std::lround(competitor.priceIndex * 1000.0));
 }

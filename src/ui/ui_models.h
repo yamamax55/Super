@@ -62,13 +62,19 @@ struct ProductRow {
     bool shelved = true;                  // on its category's shelf (tasks/m1-assort)
 };
 // The competitors window (tasks/m1-compprice): the category's products on our shelf with our price tag and each nearby store's
-// price (0: it does not sell the category), in product id order; the stores in id order. M1's tables are fixed.
-struct CompetitorColumn { std::string name, distance, strategy; };   // distance: 「1.8km」
+// price (0: it does not sell the category, or it is not open yet), in product id order; the stores in id order. The prices
+// follow each store's index of the week (tasks/m3-rivals B2).
+struct CompetitorColumn {
+    std::string name, distance, strategy;   // distance: 「1.8km」
+    std::string week;                       // 「今週 精肉の特売・値段の指数 0.89」, 「10/28 に開店」 (tasks/m3-rivals B2)
+    bool open = true;
+};
 struct CompetitorPriceRow {
     std::string productId, name;
     Yen ours = 0;
     std::vector<Yen> prices;              // one per column
-    int cheaperStores = 0;                // the stores that sell it below our price tag
+    std::vector<bool> onSale;             // one per column: the store holds a sale on the product's category this week
+    int cheaperStores = 0;                // the open stores that sell it below our price tag
 };
 struct CompetitorTable { std::vector<CompetitorColumn> columns; std::vector<CompetitorPriceRow> rows; };
 CompetitorTable competitorTable(const GameData& data, const VisibleStore& store, const std::string& categoryId);

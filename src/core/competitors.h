@@ -15,6 +15,8 @@ bool sellsCategory(const CompetitorDef& competitor, const std::string& categoryI
 // categoryIndex[category] (1 when not listed). Below 100 yen: rounded to the nearest yen, at least 1. From 100 yen: rounded
 // to the nearest 10 yen, then 2 yen off (134.3 -> 128, 158 -> 158, 189.6 -> 188).
 Yen competitorPrice(const CompetitorDef& competitor, const ProductDef& product);
+// The same at another price index per mille (tasks/m3-rivals B2: the index the competitor holds this week).
+Yen competitorPriceAt(const CompetitorDef& competitor, const ProductDef& product, int indexPermille);
 
 // The problems of the competitors' data, in the order of the rows, then of the checks below: a duplicate id, an empty id or
 // name, priceIndex or a categoryIndex value 0 or less, a negative distanceKm, an unknown category in categories or in
