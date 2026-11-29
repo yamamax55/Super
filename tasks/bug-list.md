@@ -13,3 +13,4 @@
 | B7 | 2026-11-29 | データの検査の `secPerUnit < 0` と `startRegisters + startStockers` の超過に試験の行が無い | 1×3＝3 | tasks/m1-staff-ui/checks.md R3 | 未 |
 | B8 | 2026-11-29 | 全部の時間帯でレジが 0 人の日でも、閉店前の見切りでは売れる | 1×3＝3 | tasks/m1-markdown/checks.md R4 | 未 |
 | B9 | 2026-11-29 | 見切りの率が日の原因の表（観測）に残らない | 1×2＝2 | tasks/m1-markdown/checks.md R5 | 未 |
+| B10 | 2026-11-29 | 実験中の商品をチラシに載せると、チラシの値段が実験の値段を上書きし、実験の結果が汚れる | 1×4＝4 | tasks/m1-flyer/checks.md S1 | 未 |

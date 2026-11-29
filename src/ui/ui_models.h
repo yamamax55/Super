@@ -39,6 +39,9 @@ struct StaffModel {
     std::vector<ShelfGapRow> shelfGaps;           // yesterday's categories the stocking did not keep up with, largest first
 };
 StaffModel staffModel(const GameData& data, const VisibleStore& store, const ObsLog& obs);
+// A flyer as one line for the flyer window (tasks/m1-flyer): 「4/5（月）〜4/11（日）  3品・2地区  費用 17,550 円」, or empty
+// for none.
+std::string flyerLine(const GameData& data, const Flyer& flyer);
 // The units of the category sold at the markdown on the latest recorded day (tasks/m1-markdown); 0 without a day.
 int markdownSoldLastDay(const GameData& data, const ObsLog& obs, const std::string& categoryId);
 // A time of day in minutes as 「9:00」.

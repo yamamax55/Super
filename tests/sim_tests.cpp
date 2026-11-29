@@ -66,6 +66,8 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     REQUIRE(setBusinessHours(*a, 10 * 60, 20 * 60).accepted);   // hours and registers other than the start (tasks/m1-staff)
     REQUIRE(setRegisters(*a, 2, 1).accepted);
     REQUIRE(setStockers(*a, 1, 1).accepted);
+    REQUIRE(setFlyer(*a, FlyerPlan{{FlyerItem{data.products.front().id, data.products.front().basePrice - 10}},
+                                   {data.districts.front().id}}).accepted);   // next week's flyer (tasks/m1-flyer)
     // Units sold at the markdown are on record at the save (markdown review P1: a column of 0 only would not test them).
     bool markedDown = false;
     for (const ProductDay& row : observations(*a).products) markedDown = markedDown || row.markdownSold > 0;
@@ -80,6 +82,7 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     CHECK(visibleStore(*b).registers[2] == 1);
     CHECK(visibleStore(*b).stockers[1] == 1);
     CHECK(visibleStore(*b).markdown.at("vegetable") == 30);
+    CHECK(visibleStore(*b).flyerNext.items.size() == 1u);
     playDays(*a, 10, 11);
     playDays(*b, 10, 11);
     CHECK(stateHash(*a) == stateHash(*b));

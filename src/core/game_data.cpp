@@ -209,6 +209,8 @@ void readStore(const json& doc, GameData& data) {
     }
     store.serviceMin = getNumber(doc, "serviceMin", place);
     store.maxWaitMin = getNumber(doc, "maxWaitMin", place);
+    store.flyerCostPerHousehold = getInteger(doc, "flyerCostPerHousehold", place);
+    store.flyerMaxItems = static_cast<int>(getInteger(doc, "flyerMaxItems", place));
     store.baseAttraction = getNumber(doc, "baseAttraction", place);
     store.outsideAttraction = getNumber(doc, "outsideAttraction", place);
     store.startReputation = static_cast<int>(getInteger(doc, "startReputation", place));
@@ -374,6 +376,9 @@ std::vector<std::string> collectProblems(const GameData& data) {
         problems.push_back("store: the staff cannot work startRegisters and startStockers in the business hours");
     }
     if (!(store.serviceMin > 0.0 && store.maxWaitMin > 0.0)) problems.push_back("store: serviceMin and maxWaitMin must be above 0");
+    if (store.flyerCostPerHousehold < 0 || store.flyerMaxItems < 1) {
+        problems.push_back("store: flyerCostPerHousehold must be 0 or more, flyerMaxItems 1 or more");
+    }
     checkIds("segments", data.segments, problems);
     for (const SegmentDef& segment : data.segments) {
         if (!(segment.baseWaitTolerance > 0.0)) {

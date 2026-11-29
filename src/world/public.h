@@ -9,6 +9,15 @@
 namespace sm {
 
 struct OrderView { int orderNo = 0; std::string productId; int qty = 0; int arriveDay = 0; };
+// A weekly flyer (tasks/m1-flyer): seven days from startDay (a Monday), the sale prices and the districts it goes to.
+struct FlyerItem { std::string productId; Yen price = 0; };
+struct Flyer {
+    int startDay = -1;                    // -1: none
+    std::vector<FlyerItem> items;
+    std::vector<std::string> districts;
+    Yen cost = 0;                         // paid at the closing of startDay
+    bool on(int day) const { return startDay >= 0 && day >= startDay && day < startDay + 7; }
+};
 struct VisibleStore {
     int day = 0;
     std::string dateText;              // UTF-8
@@ -22,6 +31,7 @@ struct VisibleStore {
     int stockers[3] = {0, 0, 0};           // the stocking staff by band (tasks/m1-staff-ui)
     std::map<std::string, double> shelfGaps;   // categoryId -> yesterday's shelf gap above 0 (observed as shelf.gap[c])
     std::map<std::string, int> markdown;       // categoryId -> the markdown before closing, 1..90 % (tasks/m1-markdown)
+    Flyer flyerNow, flyerNext;                 // this week's flyer and the one planned for next Monday (tasks/m1-flyer)
     int staffCount = 0, maxHoursPerDay = 0;
     bool gameOver = false;
 };

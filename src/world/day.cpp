@@ -29,6 +29,10 @@ std::string bandKey(const std::string& a, const std::string& b, int band) {
 
 // The product's price tag; its base price when no tag is set.
 Yen priceOf(const WorldState& w, const ProductDef& p) {
+    if (w.flyerNow.on(w.day)) {   // the flyer's sale price over the tag for its week (tasks/m1-flyer)
+        for (const FlyerItem& item : w.flyerNow.items)
+            if (item.productId == p.id) return item.price;
+    }
     const auto it = w.prices.find(p.id);
     return it == w.prices.end() ? p.basePrice : it->second;
 }
@@ -90,6 +94,11 @@ Causes dayCauses(const GameData& data, const WorldState& w, const Weather& weath
         causes["store.registers[" + std::to_string(band) + "]"] = static_cast<double>(w.registers[band]);
         causes["store.stockers[" + std::to_string(band) + "]"] = static_cast<double>(w.stockers[band]);
     }
+    // This week's flyer (tasks/m1-flyer): its items and the districts it went to.
+    if (w.flyerNow.on(w.day)) {
+        for (const FlyerItem& item : w.flyerNow.items) causes["flyer.item[" + item.productId + "]"] = 1.0;
+        for (const std::string& district : w.flyerNow.districts) causes["flyer.reach[" + district + "]"] = 1.0;
+    }
     // Yesterday's shelf gaps (tasks/m1-staff-ui): what the stocking staff could not keep up with.
     for (const auto& [category, gap] : w.shelfGapPrev) causes["shelf.gap[" + category + "]"] = gap;
 
@@ -104,6 +113,12 @@ void startMorning(const GameData& data, std::uint64_t seed, WorldState& w, DayRe
     out = DayResult{};   // the new day's record
     w.phase = 0;
     receiveOrders(data, w);
+    // The flyer planned for today becomes this week's; last week's ends (tasks/m1-flyer).
+    if (w.flyerNow.startDay >= 0 && !w.flyerNow.on(w.day)) w.flyerNow = Flyer{};
+    if (w.flyerNext.startDay == w.day) {
+        w.flyerNow = w.flyerNext;
+        w.flyerNext = Flyer{};
+    }
     out.discards = discardExpired(w);
     for (const Discard& d : out.discards) out.waste += d.cost;
     out.weather = weatherOfDay(data, seed, w.day);
@@ -283,7 +298,8 @@ void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uin
                            + static_cast<double>(data.store.wagePerHour) * registerHours);
     out.utilities = roundToInt(static_cast<double>(data.store.utilitiesPerHour) * hours);
     out.rent = dateOfDay(data.calendar, day + 1).month != dateOfDay(data.calendar, day).month ? data.store.rentPerMonth : 0;
-    w.cash += out.revenue - out.labor - out.utilities - out.rent;
+    out.flyer = w.flyerNow.startDay == day ? w.flyerNow.cost : 0;   // the flyer is paid on its first day
+    w.cash += out.revenue - out.labor - out.utilities - out.rent - out.flyer;
     if (w.cash < 0) w.gameOver = true;
     w.day = day + 1;
     w.phase = 0;

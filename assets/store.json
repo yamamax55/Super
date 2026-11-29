@@ -10,6 +10,8 @@
   "startStockers": [1, 2, 1],
   "serviceMin": 1.2,
   "maxWaitMin": 30,
+  "flyerCostPerHousehold": 3,
+  "flyerMaxItems": 20,
   "openMinute": 540,
   "closeMinute": 1260,
   "baseAttraction": 0.0,
