@@ -1,0 +1,32 @@
+{
+  "monthSeason": {
+    "beverage": [-0.15, -0.15, -0.15, -0.10, 0.00, 0.10, 0.25, 0.25, 0.15, 0.00, -0.10, -0.10],
+    "bread": [-0.05, -0.05, 0.00, 0.05, 0.05, 0.00, -0.05, -0.05, 0.05, 0.05, 0.00, 0.00],
+    "chilled": [0.05, 0.05, 0.00, -0.05, -0.05, -0.05, 0.00, 0.00, 0.00, 0.00, 0.00, 0.05],
+    "dairy": [-0.05, -0.10, 0.00, 0.00, 0.05, 0.05, 0.10, 0.05, 0.00, 0.00, -0.05, -0.05],
+    "deli": [-0.05, -0.05, 0.00, 0.10, 0.05, -0.05, 0.00, 0.10, -0.10, -0.05, -0.05, 0.10],
+    "fish": [0.20, 0.15, 0.05, -0.10, -0.10, -0.10, -0.10, -0.10, -0.10, 0.00, 0.05, 0.15],
+    "frozen": [-0.15, -0.15, -0.10, -0.05, 0.05, 0.10, 0.20, 0.20, 0.10, 0.00, -0.10, -0.10],
+    "fruit": [0.10, 0.05, 0.00, -0.10, -0.10, -0.05, -0.05, -0.05, -0.05, 0.05, 0.10, 0.10],
+    "household": [0.00, 0.00, 0.00, 0.05, 0.00, -0.05, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00],
+    "meat": [0.10, 0.05, -0.05, -0.05, -0.05, -0.10, 0.05, 0.10, -0.10, -0.05, 0.00, 0.10],
+    "noodle": [0.10, -0.05, -0.05, -0.05, -0.05, -0.05, 0.00, 0.05, -0.05, -0.05, 0.05, 0.15],
+    "rice": [0.00, 0.00, 0.00, 0.00, -0.05, -0.05, -0.05, -0.05, 0.05, 0.10, 0.05, 0.00],
+    "seasoning": [0.05, -0.05, -0.05, 0.05, 0.05, -0.05, -0.05, -0.05, 0.00, 0.00, 0.00, 0.10],
+    "snack": [0.05, 0.00, -0.05, -0.05, -0.05, 0.00, -0.05, -0.05, 0.00, 0.05, 0.05, 0.10],
+    "vegetable": [0.15, 0.15, 0.10, -0.05, -0.10, -0.10, -0.10, -0.10, -0.10, 0.00, 0.05, 0.10]
+  },
+  "events": [
+    {"id": "ev_christmas", "label": "クリスマス", "from": {"month": 12, "day": 21}, "to": {"month": 12, "day": 25}, "visit": 0.15, "categories": {"meat": 0.4, "deli": 0.3, "bread": 0.3, "beverage": 0.2}},
+    {"id": "ev_doyounoshi", "label": "土用の丑", "from": {"month": 7, "day": 19}, "to": {"month": 7, "day": 31}, "visit": 0.1, "categories": {"fish": 0.5}},
+    {"id": "ev_hanami", "label": "花見", "from": {"month": 3, "day": 25}, "to": {"month": 4, "day": 10}, "visit": 0.1, "categories": {"deli": 0.4, "snack": 0.3, "beverage": 0.3}},
+    {"id": "ev_halloween", "label": "ハロウィン", "from": {"month": 10, "day": 25}, "to": {"month": 10, "day": 31}, "visit": 0.05, "categories": {"snack": 0.4, "bread": 0.1}},
+    {"id": "ev_hinamatsuri", "label": "ひな祭り", "from": {"month": 3, "day": 1}, "to": {"month": 3, "day": 3}, "visit": 0.05, "categories": {"fish": 0.2, "deli": 0.2, "snack": 0.1}},
+    {"id": "ev_keironohi", "label": "敬老の日", "from": {"month": 9, "day": 15}, "to": {"month": 9, "day": 21}, "visit": 0.05, "categories": {"fruit": 0.3, "fish": 0.2, "snack": 0.2, "deli": 0.1}},
+    {"id": "ev_kodomonohi", "label": "こどもの日", "from": {"month": 5, "day": 3}, "to": {"month": 5, "day": 5}, "visit": 0.05, "categories": {"deli": 0.2, "meat": 0.2, "snack": 0.2, "fruit": 0.1}},
+    {"id": "ev_newyear", "label": "正月", "from": {"month": 1, "day": 1}, "to": {"month": 1, "day": 3}, "visit": 0.0, "categories": {"fish": 0.3, "deli": 0.3, "snack": 0.2, "fruit": 0.1}},
+    {"id": "ev_obon", "label": "お盆", "from": {"month": 8, "day": 13}, "to": {"month": 8, "day": 16}, "visit": 0.05, "categories": {"fruit": 0.4, "deli": 0.3, "snack": 0.2}},
+    {"id": "ev_setsubun", "label": "節分", "from": {"month": 2, "day": 2}, "to": {"month": 2, "day": 4}, "visit": 0.05, "categories": {"deli": 0.3, "fish": 0.2, "vegetable": 0.1}},
+    {"id": "ev_yearend", "label": "年末", "from": {"month": 12, "day": 28}, "to": {"month": 12, "day": 31}, "visit": 0.25, "categories": {"fish": 0.5, "meat": 0.4, "deli": 0.4, "rice": 0.3, "seasoning": 0.3, "vegetable": 0.3, "fruit": 0.2, "chilled": 0.2}}
+  ]
+}

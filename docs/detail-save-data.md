@@ -40,6 +40,7 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 | `assets/calendar.json` | 開始の年の祝日の表・給料日の決まり・カテゴリの季節の型（月ごとの値）・天気の平年（月ごとの雨の日の率・最高気温の平均と標準偏差） | `tools/build_calendar.py` が家計調査と気象庁の CSV から |
 | `assets/events.json` | 出来事・隠れた原因 | 手で |
 | `assets/scenarios.json` | シナリオ：開始の日・資金・地区の選び・目標・導きの札・隠れた原因の選び | 手で |
+| `assets/seasons.json` | 季節と年の行事（m3-season）：`monthSeason`（カテゴリ → 1〜12 月の値）と `events`（id・label・from・to（月と日）・visit・categories）。仮の値（家計調査からの値への差し替えは M3 段E か M5）。指紋に入る | 手で（GLM の作業員） |
 | `assets/competitors.json` | 競合の店（m1-compprice）：id・name・strategy・note・distanceKm・priceIndex・categories（扱うカテゴリ、空は全部）・categoryIndex（カテゴリの指数）。m3-compete で districtKm（地区ごとの距離）と baseAttraction（来店の取り合いの重み）を足した。指紋に入る | `assets-src/competitors.csv` から手で（GLM の作業員） |
 | `assets/guide-terms.json` | 事典の用語（語・読み・説明・関連の項目）と、画面に出さない語の一覧（画面の詳細設計 U-16・U-25） | 手で |
 | `assets/data-sources.json` | 出典：統計の名・表の ID（e-Stat の `statsDataId`）・取った日・利用規約の名・URL・どのファイルのどの欄に使ったか | `tools/` が書く |

@@ -110,6 +110,16 @@ void rivalNotices(Game& g, const std::map<std::string, RivalState>& before) {
     }
 }
 
+// The morning's news of the yearly events (tasks/m3-season): an event that starts today, with its last day.
+void seasonNotices(Game& g) {
+    const Date today = dateOfDay(g.data.calendar, g.world.day);
+    for (const SeasonEvent& event : g.data.seasons.events) {   // id order
+        if (event.from.month != today.month || event.from.day != today.day) continue;
+        g.notices.push_back(Notice{g.world.day, "今日から" + event.label + "の時期です（" + std::to_string(event.to.month) + "/"
+                                                    + std::to_string(event.to.day) + " まで）。", false});
+    }
+}
+
 // The month closed by the day just run (tasks/m1-goals): its goals, and at the scenario's deadline the end. A game whose cash ran
 // out the same day ends by the cash.
 void closeMonth(Game& g, const DayResult& r) {
@@ -589,6 +599,7 @@ int advance(Game& g, AdvanceMode mode) {
         const std::map<std::string, RivalState> rivalsBefore = g.world.rivals;
         beginDay(g);
         rivalNotices(g, rivalsBefore);
+        seasonNotices(g);
         if (mode == AdvanceMode::OneDay) break;
         if (mode == AdvanceMode::ToWeekEnd && weekdayOfDay(g.data.calendar, g.world.day) == 0) break;   // the Monday morning
         bool stop = false;

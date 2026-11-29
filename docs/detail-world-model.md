@@ -96,7 +96,8 @@
 | `weather.temp` | 最高気温（℃）− 20 | 〇 |
 | `cal.weekend` | 土日祝 1 | 〇 |
 | `cal.payday` | 給料日とその翌日 1 | 〇 |
-| `cal.month_season[c]` | カテゴリの季節の型の今月の値（`calendar.json`） | 〇 |
+| `cal.month_season[c]` | カテゴリの季節の型の今月の値（`calendar.json`。m3-season の実装は `seasons.json` の `monthSeason`、年の平均が 0 の対数の差、仮の値） | 〇 |
+| `cal.event_visit`・`cal.event_cat[c]` | その日の年の行事（`seasons.json` の `events`。正月・節分・ひな祭り・花見・こどもの日・土用の丑・お盆・敬老の日・ハロウィン・クリスマス・年末）の来店とカテゴリの値の和。効果 `eff_event_visit`・`eff_event_cat`（どちらも事前 1.0・0.3）。m3-season | 〇 |
 | `price.ratio[p]` | 自店の値札 ÷ 基準の値段 | 〇 |
 | `price.image` | 自店の主な商品（`products.json` の `keyItem`）の値段の比の平均 | 〇 |
 | `comp.price_index[k]` | 競合の値段の指数（M1 は `competitors` の固定の値） | チラシを取った週だけ〇 |
@@ -321,3 +322,4 @@ sold[p,b] = min(want[p,b], stock[p])
 - v0.5（2026-11-29）：M1 の競合は値段の表だけにした（§7、m1-compprice）。
 - v0.6（2026-11-29）：競合の取り合いの式（§4.1・§3.3、m3-compete）。
 - v0.7（2026-11-29）：競合の週の判断（§7、m3-rivals）。
+- v0.8（2026-11-29）：季節と年の行事（§3.3、m3-season）。

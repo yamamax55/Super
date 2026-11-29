@@ -1,5 +1,6 @@
 #include "core/game_data.h"
 
+#include <array>
 #include <algorithm>
 #include <climits>
 #include <cstdint>
@@ -24,8 +25,8 @@ namespace {
 using nlohmann::json;
 
 // The files of the game data, in name order (the fingerprint follows this order).
-constexpr const char* const kFiles[] = {"calendar.json", "competitors.json", "effects.json", "products.json", "scenarios.json", "store.json",
-                                        "town.json"};
+constexpr const char* const kFiles[] = {"calendar.json", "competitors.json", "effects.json", "products.json", "scenarios.json", "seasons.json",
+                                        "store.json", "town.json"};
 constexpr const char* const kTargets[] = {"category_rate", "comp_attraction", "markdown_scale", "reputation_delta",
                                            "store_attraction", "utility", "visit_rate", "wait_tolerance"};
 constexpr const char* const kForms[] = {"linear", "log", "saturate", "threshold"};
@@ -322,6 +323,43 @@ void readCompetitors(const json& doc, GameData& data) {
     data.competitors = std::move(competitors);
 }
 
+// seasons.json (tasks/m3-season): each category's twelve months and the yearly events, sorted by id.
+void readSeasons(const json& doc, GameData& data) {
+    SeasonData seasons;
+    const std::string file = "seasons.json";
+    const json& months = field(doc, "monthSeason", file);
+    if (!months.is_object()) fail("seasons.json: monthSeason is not an object");
+    for (auto it = months.begin(); it != months.end(); ++it) {
+        const std::string place = fieldAt("monthSeason", it.key());
+        if (!it.value().is_array() || it.value().size() != 12) fail(place + " is not twelve numbers");
+        std::array<double, 12> values{};
+        for (std::size_t m = 0; m < 12; ++m) values[m] = asNumber(it.value().at(m), itemAt(place, m));
+        seasons.monthSeason[it.key()] = values;
+    }
+    const json& events = getTable(doc, "events", "seasons.json");
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        const json& row = events.at(i);
+        const std::string place = itemAt("events", i);
+        SeasonEvent event;
+        event.id = getText(row, "id", place);
+        event.label = getText(row, "label", place);
+        const json& from = field(row, "from", place);
+        const json& to = field(row, "to", place);
+        event.from = MonthDay{static_cast<int>(getInteger(from, "month", fieldAt(place, "from"))),
+                              static_cast<int>(getInteger(from, "day", fieldAt(place, "from")))};
+        event.to = MonthDay{static_cast<int>(getInteger(to, "month", fieldAt(place, "to"))),
+                            static_cast<int>(getInteger(to, "day", fieldAt(place, "to")))};
+        event.visit = getNumber(row, "visit", place);
+        const json& categories = field(row, "categories", place);
+        if (!categories.is_object()) fail(fieldAt(place, "categories") + " is not an object");
+        for (auto it = categories.begin(); it != categories.end(); ++it)
+            event.categories[it.key()] = asNumber(it.value(), fieldAt(fieldAt(place, "categories"), it.key()));
+        seasons.events.push_back(std::move(event));
+    }
+    sortById(seasons.events);
+    data.seasons = std::move(seasons);
+}
+
 void readScenarios(const json& doc, GameData& data) {
     const json& rows = getTable(doc, "scenarios", "scenarios.json");
     if (rows.empty()) fail("scenarios.json: no scenario");
@@ -492,6 +530,9 @@ std::vector<std::string> collectProblems(const GameData& data) {
     checkIds("effects", data.effects, problems);
     for (const std::string& problem : competitorProblems(data.competitors, data.categories)) problems.push_back(problem);
     for (const std::string& problem : competitorShareProblems(data)) problems.push_back(problem);
+    std::vector<std::string> seasonCategories;   // tasks/m3-season
+    for (const CategoryDef& category : data.categories) seasonCategories.push_back(category.id);
+    for (const std::string& problem : seasonProblems(data.seasons, seasonCategories)) problems.push_back("seasons.json: " + problem);
     return problems;
 }
 
@@ -580,6 +621,7 @@ DataResult loadGameData(const std::string& dir) {
     load("calendar.json", readCalendar);
     load("scenarios.json", readScenarios);
     load("competitors.json", readCompetitors);
+    load("seasons.json", readSeasons);
 
     for (const std::string& problem : collectProblems(result.data)) problems.push_back(problem);
     return result;

@@ -62,6 +62,13 @@ Causes dayCauses(const GameData& data, const WorldState& w, const Weather& weath
     causes["weather.temp"] = static_cast<double>(weather.maxTemp - 20);
     causes["cal.weekend"] = isWeekend(data.calendar, w.day) ? 1.0 : 0.0;
     causes["cal.payday"] = isPaydayEffect(data.calendar, w.day) ? 1.0 : 0.0;
+    // The seasons (tasks/m3-season): each category's value of the month, and the day's yearly events.
+    const Date date = dateOfDay(data.calendar, w.day);
+    for (const CategoryDef& category : data.categories)   // id order
+        causes["cal.month_season[" + category.id + "]"] = monthSeason(data.seasons, category.id, date.month);
+    const EventDay events = eventDay(data.seasons, date);
+    causes["cal.event_visit"] = events.visit;
+    for (const auto& [category, value] : events.categories) causes["cal.event_cat[" + category + "]"] = value;
     // The competitors (tasks/m3-compete, m3-rivals): whether each is open, its price move ln(index / first index), whether it
     // holds a sale this week, and per category how many open stores hold a sale on it. A store not open moves nothing.
     for (const CompetitorDef& competitor : data.competitors) {   // id order
