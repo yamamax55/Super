@@ -1,0 +1,60 @@
+{
+  "competitors": [
+    {
+      "id": "c01",
+      "name": "エオン",
+      "strategy": "品揃えが広く、週末のチラシと大型の売り場で客を集める",
+      "note": "郊外の大型店。距離は遠いが週末に強い",
+      "distanceKm": 4.5,
+      "priceIndex": 1.0,
+      "categories": [],
+      "categoryIndex": {}
+    },
+    {
+      "id": "c02",
+      "name": "業務ストアー",
+      "strategy": "大容量・冷凍食品・輸入品が安い。生鮮は弱い",
+      "note": "値段に敏い客層を取る",
+      "distanceKm": 1.8,
+      "priceIndex": 0.85,
+      "categories": [
+        "vegetable", "meat", "dairy", "chilled", "bread", "rice",
+        "seasoning", "noodle", "snack", "beverage", "frozen", "household"
+      ],
+      "categoryIndex": {"frozen": 0.9}
+    },
+    {
+      "id": "c03",
+      "name": "オッケーマート",
+      "strategy": "チラシを打たず、毎日安い。他店より高ければ値下げする方針",
+      "note": "自店の値下げに反応する（M3 の AI）",
+      "distanceKm": 1.2,
+      "priceIndex": 0.9,
+      "categories": [],
+      "categoryIndex": {}
+    },
+    {
+      "id": "c04",
+      "name": "星城石井",
+      "strategy": "値段は高いが品質と珍しい品で選ばれる",
+      "note": "高い所得の客層を取る",
+      "distanceKm": 2.5,
+      "priceIndex": 1.2,
+      "categories": [
+        "vegetable", "fruit", "meat", "fish", "deli", "dairy", "chilled",
+        "bread", "rice", "seasoning", "noodle", "snack", "beverage", "frozen"
+      ],
+      "categoryIndex": {"fruit": 1.1}
+    },
+    {
+      "id": "c05",
+      "name": "ウエルネシア",
+      "strategy": "日用品・飲料・菓子を安く売り、客を呼ぶ",
+      "note": "日用品・飲料・菓子だけで競う",
+      "distanceKm": 0.6,
+      "priceIndex": 0.92,
+      "categories": ["beverage", "household", "snack"],
+      "categoryIndex": {"household": 0.9}
+    }
+  ]
+}

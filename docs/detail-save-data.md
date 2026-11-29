@@ -40,6 +40,7 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 | `assets/calendar.json` | 開始の年の祝日の表・給料日の決まり・カテゴリの季節の型（月ごとの値）・天気の平年（月ごとの雨の日の率・最高気温の平均と標準偏差） | `tools/build_calendar.py` が家計調査と気象庁の CSV から |
 | `assets/events.json` | 出来事・隠れた原因 | 手で |
 | `assets/scenarios.json` | シナリオ：開始の日・資金・地区の選び・目標・導きの札・隠れた原因の選び | 手で |
+| `assets/competitors.json` | 競合の店（m1-compprice）：id・name・strategy・note・distanceKm・priceIndex・categories（扱うカテゴリ、空は全部）・categoryIndex（カテゴリの指数）。M1 は値段の表を作るだけで、来店の式には入れない。指紋に入る | `assets-src/competitors.csv` から手で（GLM の作業員） |
 | `assets/guide-terms.json` | 事典の用語（語・読み・説明・関連の項目）と、画面に出さない語の一覧（画面の詳細設計 U-16・U-25） | 手で |
 | `assets/data-sources.json` | 出典：統計の名・表の ID（e-Stat の `statsDataId`）・取った日・利用規約の名・URL・どのファイルのどの欄に使ったか | `tools/` が書く |
 
@@ -85,7 +86,7 @@ g4exlike の `ontology.h`・`ontology.cpp`・`ontology_data_refs.*`・`ontology_
 ```
 
 - `saveVersion`：保存の形の版。`docs/versions.md` の台帳で番号を取る（AGENTS.md §2）。
-- `rulesFingerprint`：規則と世界に効くデータ（`ontology.json`・`products.json`・`store.json`・`town.json`・`effects.json`・`calendar.json`・`events.json`・`scenarios.json`）を、ファイル名の順に、改行を LF にそろえて FNV-1a 64 したもの。データが変わると本当の係数・隠れた原因も変わるので、違えば拒む。画面だけのデータ（`store-layout.json`・`guide-terms.json`・`data-sources.json`）は含めない。
+- `rulesFingerprint`：規則と世界に効くデータ（`ontology.json`・`products.json`・`store.json`・`town.json`・`effects.json`・`calendar.json`・`events.json`・`scenarios.json`・`competitors.json`（m1-compprice）。実装は `src/core/game_data.cpp` の `kFiles` の名前の順に `events.json` を最後に足す）を、ファイル名の順に、改行を LF にそろえて FNV-1a 64 したもの。データが変わると本当の係数・隠れた原因も変わるので、違えば拒む。画面だけのデータ（`store-layout.json`・`guide-terms.json`・`data-sources.json`）は含めない。
 - `stateHash`：下の本体（`stateHash` の欄を除く）を、鍵の順をそろえた JSON（`nlohmann::json::dump()` は鍵を並べる）の FNV-1a 64。読み込みで計算し直し、違えば壊れた保存として拒む。
 
 ### 3.3 本体の欄

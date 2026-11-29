@@ -9,3 +9,4 @@ markdown-week
 flyer-week
 goals-month
 assort-day2
+competitors-day1

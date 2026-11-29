@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include "core/calendar.h"
+#include "core/competitor_def.h"
 
 namespace sm {
 
@@ -98,6 +99,7 @@ struct GameData {
     StoreDef store;
     Calendar calendar;
     ScenarioDef scenario;                  // scenarios.json: the first scenario (one for now)
+    std::vector<CompetitorDef> competitors;   // competitors.json, id order: their price tables (tasks/m1-compprice)
     std::string rulesFingerprint;          // 16 hex digits (docs/detail-save-data.md section 3.2)
     std::string assetsDir;                 // where it was read from (sim/ reads events.json from it in the causal mode)
 
@@ -107,7 +109,7 @@ struct GameData {
 };
 
 struct DataResult { GameData data; std::vector<std::string> problems; bool ok() const { return problems.empty(); } };
-// Reads products.json, store.json, town.json, effects.json and calendar.json from dir, sorts by id, validates everything
+// Reads calendar.json, competitors.json, effects.json, products.json, scenarios.json, store.json and town.json from dir, sorts by id, validates everything
 // (docs/detail-save-data.md section 2.2) and collects all problems. The fingerprint is FNV-1a 64 of those files in name order with
 // line ends normalized to LF.
 DataResult loadGameData(const std::string& dir);

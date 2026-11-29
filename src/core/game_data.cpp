@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/competitors.h"
 #include "core/rng.h"
 #include "vendor/json.hpp"
 
@@ -23,7 +24,8 @@ namespace {
 using nlohmann::json;
 
 // The files of the game data, in name order (the fingerprint follows this order).
-constexpr const char* const kFiles[] = {"calendar.json", "effects.json", "products.json", "scenarios.json", "store.json", "town.json"};
+constexpr const char* const kFiles[] = {"calendar.json", "competitors.json", "effects.json", "products.json", "scenarios.json", "store.json",
+                                        "town.json"};
 constexpr const char* const kTargets[] = {"category_rate", "markdown_scale", "reputation_delta", "store_attraction", "utility",
                                            "visit_rate", "wait_tolerance"};
 constexpr const char* const kForms[] = {"linear", "log", "saturate", "threshold"};
@@ -286,6 +288,31 @@ void readEffects(const json& doc, GameData& data) {
     data.effects = std::move(effects);
 }
 
+// competitors.json (tasks/m1-compprice): the nearby stores and what their price tables are made from.
+void readCompetitors(const json& doc, GameData& data) {
+    const json& rows = getTable(doc, "competitors", "competitors.json");
+    std::vector<CompetitorDef> competitors;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const json& row = rows.at(i);
+        const std::string place = itemAt("competitors", i);
+        CompetitorDef competitor;
+        competitor.id = getText(row, "id", place);
+        competitor.name = getText(row, "name", place);
+        competitor.strategy = getText(row, "strategy", place);
+        competitor.note = getText(row, "note", place);
+        competitor.distanceKm = getNumber(row, "distanceKm", place);
+        competitor.priceIndex = getNumber(row, "priceIndex", place);
+        competitor.categories = asTexts(field(row, "categories", place), fieldAt(place, "categories"));
+        const json& index = field(row, "categoryIndex", place);
+        if (!index.is_object()) fail(fieldAt(place, "categoryIndex") + " is not an object");
+        for (auto it = index.begin(); it != index.end(); ++it)
+            competitor.categoryIndex[it.key()] = asNumber(it.value(), fieldAt(fieldAt(place, "categoryIndex"), it.key().c_str()));
+        competitors.push_back(std::move(competitor));
+    }
+    sortById(competitors);
+    data.competitors = std::move(competitors);
+}
+
 void readScenarios(const json& doc, GameData& data) {
     const json& rows = getTable(doc, "scenarios", "scenarios.json");
     if (rows.empty()) fail("scenarios.json: no scenario");
@@ -454,6 +481,7 @@ std::vector<std::string> collectProblems(const GameData& data) {
         }
     }
     checkIds("effects", data.effects, problems);
+    for (const std::string& problem : competitorProblems(data.competitors, data.categories)) problems.push_back(problem);
     return problems;
 }
 
@@ -541,6 +569,7 @@ DataResult loadGameData(const std::string& dir) {
     load("effects.json", readEffects);
     load("calendar.json", readCalendar);
     load("scenarios.json", readScenarios);
+    load("competitors.json", readCompetitors);
 
     for (const std::string& problem : collectProblems(result.data)) problems.push_back(problem);
     return result;

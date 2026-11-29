@@ -9,6 +9,7 @@
 #include <map>
 
 #include "belief/why.h"
+#include "core/competitors.h"
 
 namespace sm {
 namespace {
@@ -147,6 +148,29 @@ std::vector<ProductRow> productRows(const GameData& data, const VisibleStore& st
         rows.push_back(row);
     }
     return rows;
+}
+
+CompetitorTable competitorTable(const GameData& data, const VisibleStore& store, const std::string& categoryId) {
+    CompetitorTable table;
+    for (const CompetitorDef& competitor : data.competitors) {
+        char distance[32];
+        std::snprintf(distance, sizeof distance, "%.1fkm", competitor.distanceKm);
+        table.columns.push_back(CompetitorColumn{competitor.name, distance, competitor.strategy});
+    }
+    for (const ProductDef& product : data.products) {
+        if (product.category != categoryId || store.offShelf.count(product.id) != 0) continue;
+        CompetitorPriceRow row;
+        row.productId = product.id;
+        row.name = shownName(product);
+        row.ours = priceOf(store, product.basePrice, product.id);
+        for (const CompetitorDef& competitor : data.competitors) {
+            const Yen price = competitorPrice(competitor, product);
+            row.prices.push_back(price);
+            if (price > 0 && price < row.ours) ++row.cheaperStores;
+        }
+        table.rows.push_back(std::move(row));
+    }
+    return table;
 }
 
 ShelfUse shelfUse(const GameData& data, const VisibleStore& store, const std::string& categoryId) {
