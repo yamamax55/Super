@@ -1,0 +1,26 @@
+# 作業：バグ一覧の決まった直し（B2・B4・B5・B6・B7・B8・B10・B11・B12・B13・B14・B15・B16・B17・B18）
+
+- 背景：スーパーの経営シミュレーション（C++17）。マイルストーン M1 の完了の前に、直し方の決まった小さな不具合と試験の不足をまとめて直す。一覧は `tasks/bug-list.md`、直し方は `tasks/m1-sweep/task.md` の表。
+- 読むもの：下の各項に書いたファイルと行の周りだけ。探し回らない。
+- 担当ファイル：`src/observe/record.cpp`、`src/world/day.cpp`、`src/sim/game.cpp`、`src/sim/public.h`、`src/books/goals.cpp`、`src/ui/ui_models.cpp`、`src/ui/ui_app_view.cpp`、`scripts/check_layers.py`、`tests/causal_tests.cpp`、`tests/sim_tests.cpp`、`tests/game_data_tests.cpp`、`tests/guide_tests.cpp`、`tests/goals_tests.cpp`、`tests/flyer_tests.cpp`、`tests/markdown_tests.cpp`、`tests/world_day_tests.cpp`。これだけ。新しい TEST_CASE は足さない（既存のケースに行を足す）。
+- 書き方：英語の短いコメント。日本語の文字列を含むファイルは UTF-8 の BOM 付きのまま保つ（`src/sim/game.cpp`・`src/ui/*.cpp` など。最初の3バイトを消さない）。
+- やること（1つずつ直し、`scripts/test-linux.sh` を通してから次へ）：
+  1. **B2** `src/observe/record.cpp` の `recordDay`：今朝の廃棄（`result.discards`）の商品に、その日の `ProductDay` の行が無ければ、`{day, productId, sold 0, stockout false, revenue 0, discarded qty}` の行を足す。`log.products` は「日、次に商品の ID」の順なので、その日の行の中で商品の ID の順になる位置に入れる。G の行：`tests/world_day_tests.cpp` の既存のケースか、`recordDay` を呼ぶ既存の試験（`tests/hidden_tests.cpp` は担当外なので使わない）に、売れの無い商品の廃棄が行になることを1行で確かめる。足しにくければ `tests/sim_tests.cpp` の既存のケースで、廃棄があった日の `ProductDay` の `discarded` の和が日の行の廃棄の数の和と合うことを確かめてもよい。
+  2. **B8** `src/world/day.cpp` の `sellMarkdown` の頭：営業の時間のある最後の時間帯（2,1,0 の順に `worldBandHours(w, b) > 0` の最初）のレジが 0 人なら何もしない。G の行：`tests/markdown_tests.cpp` の `testMarkdownBoundaries` に、`w.registers` を全部 0（`shelf` の作る `WorldState` はレジが 0 のまま。営業の時間は既定の 9〜21 時）で見切りが売れないこと、レジが 1 人以上だと売れることを確かめる。今の試験の `shelf` はレジを入れていないので、見切りが売れる行（90% の行）では `w.registers = {1, 1, 1}` を入れる。
+  3. **B10** `src/sim/game.cpp`：`setFlyer` で、品のうち走っている実験（`runningExperiment(g)` が返す実験の `productId`）の商品があれば `Locked`。`startExperiment` で、`g.world.flyerNow` か `g.world.flyerNext` の品にその商品があれば `Locked`。G の行：`tests/flyer_tests.cpp` は基本モードなので、因果モードの試験（`tests/causal_tests.cpp` の `testCausalCommandBoundaries`）に、実験中の商品のチラシが `Locked`、チラシに載せた商品の実験が `Locked` の2行。
+  4. **B15** `src/sim/game.cpp` の `loadGame` の最後（`return g;` の前）：`g->world.gameOver` と `(g->world.cash < 0 || monthResults(*g).size() >= static_cast<size_t>(data.scenario.months))` が食い違えば、`error = "保存の終わりが正しくありません"` で `nullptr`。G の行：`tests/sim_tests.cpp` の `testSaveRejectsMismatch` の `bad[]` に `{"end-flag.json", [](nlohmann::json& j) { j["world"]["gameOver"] = true; }}`（資金は正で締まった月は無い保存なので拒まれる）。既存の「資金が尽きた日の保存は読める」行がそのまま通ることも確かめる。
+  5. **B16** `src/books/goals.cpp`：廃棄の判定を、目標を基礎点 `const long long bp = std::llround(goals.wasteRatePct * 100.0)`（1.0% は 100）にし、`month.waste * 10000 <= bp * month.revenue` で比べる（売上 0 のときは今と同じ：廃棄 0 なら達成、あれば未達）。`wasteRatePct` の値は今の式のまま出す。G の行：`tests/goals_tests.cpp` の表に、目標 0.7%・売上 1,000・廃棄 7（ちょうど）で達成の行。
+  6. **B18**：`src/sim/public.h` の `GuideCard` に `std::string doneWhen;` を足し、`game.cpp` の `guide()` で入れる。`src/ui/ui_app_view.cpp` の `drawGuide` で、`card.doneWhen == "advance"` の札のボタンを「1日進める」にし、押すと `advanceGame(AdvanceMode::OneDay)` を呼ぶ（`acknowledgeGuide` は呼ばない。日が進めば印が付く）。
+  7. **B11** `src/ui/ui_models.cpp` の `monthTable`：`months.front().year != months.back().year` のときは、すべての列の名を「2027年4月」「2028年4月（これまで）」の形にする。
+  8. **B14** `src/ui/ui_app_view.cpp` の末尾の `bool booksMonthFirst_` と `bool booksGoalsFirst_` の行のコメントを、それぞれの行に正しく1つずつ付ける（今は崩れている）。
+  9. **B4・B12** `scripts/check_layers.py`：`target` に `..` を含むときは、先頭が `.` かどうかに依らず `(path.parent / target).resolve()` で正規化するか、`posixpath.normpath` で src/ からの形に直す（`"belief/../world/state.h"` は `"world/state.h"` になる）。`RULES` に `("books","world/",set())`・`("books","sim/",set())`・`("books","belief/",set())`・`("world","books/",set())` を足す。`python3 scripts/check_layers.py` が 0 件のまま通ることを確かめる。
+  10. **B5** `tests/causal_tests.cpp` の `testCausalSaveResume`：2回目の比べ合いの直前（`CHECK(stateHash(*c) == stateHash(*g));` の前）に `REQUIRE(visibleStore(*g).day > 150);`。
+  11. **B6** `tests/sim_tests.cpp` の `testSaveRejectsMismatch` の `bad[]` に：`{"stockers-negative.json", ... j["world"]["stockers"] = {-1, 0, 0}; }`、`{"gap-unknown.json", ... j["world"]["shelfGapPrev"] = {{"no_such", 0.5}}; }`、`{"gap-range.json", ... j["world"]["shelfGapPrev"] = {{"vegetable", 1.5}}; }`。
+  12. **B7・B13** `tests/game_data_tests.cpp` の実データの SUBCASE（`shifted` の行の下）に、`secPerUnit` を負にしたカテゴリ、`scenario.months = 0`、`scenario.goalWasteRatePct = -1` で問題が出ることを足す（文言は `src/core/game_data.cpp` の `collectProblems` の文と合わせる）。
+  13. **B17** `tests/game_data_tests.cpp` の同じ所に、`scenario.guidance[0].doneWhen = "dance"` で問題が出る行。`tests/sim_tests.cpp` の `bad[]` に `{"guide-length.json", ... j["guide"].push_back(false); }` と `{"guide-type.json", ... j["guideClosed"] = 1; }`。`tests/guide_tests.cpp` の最後に、`closeGuide(*b)` の後に `b` を保存→再開して `guide(...).visible == false` と `stateHash` の一致を見る行。
+- 完成条件：`scripts/test-linux.sh` が全部合格し、`python3 scripts/check_layers.py` が 0 件、`python3 scripts/check_docs.py` が 0 件。B2・B8・B10・B15・B16 は、直しを一時的に外すとその行が落ちることを確かめ、戻す（報告に書く）。
+- 関係するテスト：`testSaleBoundaries`・`testMarkdownBoundaries`・`testCausalCommandBoundaries`・`testSaveRejectsMismatch`・`testGoalCheck`・`testDataValidationCollectsAll`・`testGuideProgress`・`testCausalSaveResume`
+- preview：なし（画面の直しは司令塔が Actions で撮る）
+- やらないこと：担当外のファイルを変えない。新しい TEST_CASE を足さない。直しの範囲の外の整形・改名をしない。コミットしない。
+- 進め方：読むのは書いた範囲だけ。15ターン以内に最初の変更を書き始める。1つずつ保存して試験を通してから次へ。ターンが尽きても書いた分は残す。
+- 迷ったとき・失敗したとき：推測で埋めず、直そうとせず、内容を報告に書く（どの番号で止まったか）。
