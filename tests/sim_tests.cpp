@@ -55,6 +55,7 @@ TEST_CASE("testAdvanceSameSeedSameHash") {
 TEST_CASE("testSaveResumeSameAsContinuous") {
     const GameData& data = realData();
     auto a = newGame(data, 11);
+    REQUIRE(setMarkdown(*a, "vegetable", 30).accepted);   // a markdown kept over the save (tasks/m1-markdown)
     playDays(*a, 19, 11);
     // A day without stocking staff in the morning leaves shelf gaps, which the save carries to the next morning
     // (tasks/m1-staff-ui; save review P1: the gaps must not be empty at the save).
@@ -65,6 +66,10 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     REQUIRE(setBusinessHours(*a, 10 * 60, 20 * 60).accepted);   // hours and registers other than the start (tasks/m1-staff)
     REQUIRE(setRegisters(*a, 2, 1).accepted);
     REQUIRE(setStockers(*a, 1, 1).accepted);
+    // Units sold at the markdown are on record at the save (markdown review P1: a column of 0 only would not test them).
+    bool markedDown = false;
+    for (const ProductDay& row : observations(*a).products) markedDown = markedDown || row.markdownSold > 0;
+    REQUIRE(markedDown);
     std::string error;
     const std::string file = tempFile("resume.json");
     REQUIRE(saveGame(*a, file, error));
@@ -74,6 +79,7 @@ TEST_CASE("testSaveResumeSameAsContinuous") {
     CHECK(visibleStore(*b).openMinute == 10 * 60);
     CHECK(visibleStore(*b).registers[2] == 1);
     CHECK(visibleStore(*b).stockers[1] == 1);
+    CHECK(visibleStore(*b).markdown.at("vegetable") == 30);
     playDays(*a, 10, 11);
     playDays(*b, 10, 11);
     CHECK(stateHash(*a) == stateHash(*b));

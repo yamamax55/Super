@@ -232,6 +232,8 @@ sold[p,b] = min(want[p,b], stock[p])
 
 閉店の前（夕方の時間帯の後）に、期限の日が明日以下のロットに、カテゴリの見切りの率 `m`（0〜100%）をかける。売れる数 = `poissonDraw(残り × σ(m))`、`σ(m) = 1 − exp(−m/markdownScale)`（`markdownScale` は隠れた係数）。売上は `値札 × (1 − m)`。`m = 100%` は無料の配布になるので、命令の検査で 90% までに切る。
 
+- m1-markdown の実装（`world/day.cpp` の `sellMarkdown`）：率はカテゴリごと（`setMarkdown`、0〜90%、0 は無し）。商品ごとに、期限が明日以下のロットの残りの合計 n から `min(n, poissonDraw(n × σ(m), seed, "markdown", 商品, 日))` 個を古い順に売る。1個の値段は `round(値札 × (1 − m/100))` 円。`markdownScale` は `effects.json` の `eff_markdown_scale`（的 `markdown_scale`、事前 30・10、真の値は 5 以上に切る）。売れた数は観測の商品の行の `markdownSold`。品出しの need には入れない（棚にある品なので）。
+
 ### 5.5 チラシ
 
 週の始め（月曜の朝）に適用。`{week, items: [{productId, price}], districts: [d]}`。費用 = 地区の世帯数 × 単価（`store.json`）。特売の値段は値札を上書きする（その週だけ）。

@@ -51,6 +51,10 @@ CommandReceipt setRegisters(Game& game, int band, int count);
 // The stocking staff in a band (tasks/m1-staff-ui): the same checks as setRegisters, the registers and the stocking of a band
 // counted together.
 CommandReceipt setStockers(Game& game, int band, int count);
+// The markdown before closing of a category (tasks/m1-markdown): 0..kMaxMarkdown % (else BadValue; 0 is none), an unknown
+// category Unknown. Morning only. It stays until changed.
+constexpr int kMaxMarkdown = 90;
+CommandReceipt setMarkdown(Game& game, const std::string& categoryId, int percent);
 // Runs whole days (docs/detail-world-model.md section 2.2). Returns the days run. Stops at game over.
 int advance(Game& game, AdvanceMode mode);
 

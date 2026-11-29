@@ -39,6 +39,8 @@ struct StaffModel {
     std::vector<ShelfGapRow> shelfGaps;           // yesterday's categories the stocking did not keep up with, largest first
 };
 StaffModel staffModel(const GameData& data, const VisibleStore& store, const ObsLog& obs);
+// The units of the category sold at the markdown on the latest recorded day (tasks/m1-markdown); 0 without a day.
+int markdownSoldLastDay(const GameData& data, const ObsLog& obs, const std::string& categoryId);
 // A time of day in minutes as 「9:00」.
 std::string clockText(int minutes);
 
