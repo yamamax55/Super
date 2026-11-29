@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // The game's data read from assets/*.json (docs/detail-save-data.md section 2). MVP scope (tasks/mvp/task.md): one store, no
 // competitors' AI, no flyers, no staff detail, no experiments.
 #include <cstdint>
@@ -57,6 +57,7 @@ struct GameData {
     StoreDef store;
     Calendar calendar;
     std::string rulesFingerprint;          // 16 hex digits (docs/detail-save-data.md section 3.2)
+    std::string assetsDir;                 // where it was read from (sim/ reads events.json from it in the causal mode)
 
     const ProductDef* product(const std::string& id) const;
     const CategoryDef* category(const std::string& id) const;

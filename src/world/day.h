@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // One day of the true world (docs/detail-world-model.md sections 2.3, 4, 5, 6). Called only by sim/.
 #include <array>
 #include <cstdint>
@@ -35,5 +35,9 @@ void startMorning(const GameData& data, std::uint64_t seed, WorldState& w, DayRe
 // the day's costs (labor and utilities by the opening hours, rent on the month's last day) and the cash; gameOver when the cash
 // is below zero after the closing. Then day+1, phase 0. All sums in id order; draws as in section 3.5's table.
 void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uint64_t seed, WorldState& w, DayResult& out);
+// The same with the day's hidden causes (tasks/m2, the causal mode): merged into the causes the true world uses. out.causes
+// keeps them (sim/ hands the result to observe/record, which never writes a hidden cause).
+void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uint64_t seed, WorldState& w, DayResult& out,
+                         const Causes& hiddenCauses);
 
 }  // namespace sm

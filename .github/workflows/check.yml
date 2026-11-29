@@ -50,7 +50,8 @@ jobs:
           foreach ($seed in 1..20) {
             $out = Join-Path $PWD.Path "work/headless/s$seed"
             New-Item -ItemType Directory -Force $out | Out-Null
-            $p = Start-Process -FilePath ./outputs/super.exe -ArgumentList "--headless --days 365 --seed $seed --out `"$out`"" -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$out/stdout.log"
+            $mode = if ($seed % 2 -eq 0) { 'causal' } else { 'basic' }   # tasks/m2: both modes
+            $p = Start-Process -FilePath ./outputs/super.exe -ArgumentList "--headless --days 365 --seed $seed --mode $mode --out `"$out`"" -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$out/stdout.log"
             Get-Content "$out/stdout.log"
             if ($p.ExitCode -ne 0) { $failed += "seed $seed exited $($p.ExitCode)" }
           }

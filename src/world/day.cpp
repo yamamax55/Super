@@ -99,8 +99,14 @@ void startMorning(const GameData& data, std::uint64_t seed, WorldState& w, DayRe
 }
 
 void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uint64_t seed, WorldState& w, DayResult& out) {
+    runBusinessAndClose(data, truth, seed, w, out, Causes{});
+}
+
+void runBusinessAndClose(const GameData& data, const TrueParams& truth, std::uint64_t seed, WorldState& w, DayResult& out,
+                         const Causes& hiddenCauses) {
     const int day = w.day;
     out.causes = dayCauses(data, w, out.weather);   // the state at the start of business
+    for (const auto& [key, value] : hiddenCauses) out.causes[key] = value;   // tasks/m2: never observed (observe/record.cpp)
     const Causes& causes = out.causes;
     const std::size_t segmentCount = data.segments.size();
     std::vector<int> visitors(segmentCount, 0);                       // the segment's visitors in the band

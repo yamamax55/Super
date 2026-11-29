@@ -371,8 +371,12 @@ DataResult loadGameData(const std::string& dir) {
     if (texts.size() == sizeof(kFiles) / sizeof(kFiles[0])) {
         std::uint64_t hash = 1469598103934665603ull;   // the texts follow in name order (the map's order)
         for (const auto& file : texts) hash = fnv1a64(file.second, hash);
+        // events.json (the hidden events of the causal mode, tasks/m2) changes the true world too: in the fingerprint when present.
+        std::string events;
+        if (readText(base + "events.json", events)) hash = fnv1a64(toLf(events), hash);
         result.data.rulesFingerprint = hex16(hash);
     }
+    result.data.assetsDir = dir;
 
     // A file with broken JSON or a member of the wrong type gives one problem (its first error); its tables stay empty.
     const auto load = [&texts, &problems, &result](const char* name, void (*read)(const json&, GameData&)) {

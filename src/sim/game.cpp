@@ -12,6 +12,7 @@
 
 #include "core/rng.h"
 #include "observe/record.h"
+#include "world/hidden.h"
 #include "vendor/json.hpp"
 #include "world/day.h"
 #include "world/state.h"
@@ -19,7 +20,7 @@
 
 namespace sm {
 
-constexpr int kSaveVersion = 2;   // docs/versions.md (2: the reputation is observed as stars, tasks/mvp M13)
+constexpr int kSaveVersion = 3;   // docs/versions.md (3: the causal mode, tasks/m2)
 
 class Game {
 public:
@@ -31,6 +32,12 @@ public:
     Beliefs beliefs;
     std::vector<Notice> notices;
     DayResult today;   // the morning's part of the current day (receipts, discards, weather)
+    // tasks/m2
+    GameMode mode = GameMode::Basic;
+    std::vector<HiddenEventDef> hidden;     // made again from data.assetsDir (never saved)
+    int inquiredDay = -1;
+    std::vector<ExperimentPlan> experiments;
+    std::vector<Evidence> adopted;
 };
 
 namespace {
@@ -70,6 +77,30 @@ void raiseNotices(Game& g, const DayResult& r) {
     if (d.day == 1) g.notices.push_back(Notice{r.day, "月が替わりました。帳簿で先月の損益を見られます。", true});
 }
 
+std::vector<std::string> revealedEffects(const Game& g) {
+    std::vector<std::string> ids;
+    for (const auto& h : g.obs.hints) ids.push_back(h.effectId);
+    return ids;
+}
+void refreshBeliefs(Game& g) { g.beliefs = beliefsFrom(g.data, revealedEffects(g), g.adopted); }
+
+const ExperimentPlan* runningExperiment(const Game& g) {
+    for (const auto& e : g.experiments)
+        if (g.world.day < e.startDay + e.days) return &e;
+    return nullptr;
+}
+// Before the business: the price tag of the running experiment's product (the treatment or the base price); after its last
+// day the base price comes back.
+void applyExperimentPrice(Game& g) {
+    const std::uint64_t bs = deriveSeed(g.seed, "belief");
+    for (const auto& e : g.experiments) {
+        if (g.world.day >= e.startDay && g.world.day < e.startDay + e.days)
+            g.world.prices[e.productId] = isTreatmentDay(e, bs, g.world.day) ? e.testPrice : e.basePrice;
+        else if (g.world.day == e.startDay + e.days)
+            g.world.prices[e.productId] = e.basePrice;
+    }
+}
+
 json saveBody(const Game& g) {
     json j;
     j["format"] = "super-save";
@@ -101,6 +132,18 @@ json saveBody(const Game& g) {
     json disc = json::array();
     for (const auto& d : g.today.discards) disc.push_back({d.productId, d.qty, d.cost});
     j["today"] = {{"day", g.today.day}, {"discards", disc}, {"waste", g.today.waste}};
+    j["mode"] = g.mode == GameMode::Causal ? "causal" : "basic";
+    j["inquiredDay"] = g.inquiredDay;
+    json hints = json::array();
+    for (const auto& h : g.obs.hints) hints.push_back({h.day, h.effectId, h.text});
+    j["hints"] = hints;
+    json exps = json::array();
+    for (const auto& e : g.experiments)
+        exps.push_back({e.id, e.productId, e.basePrice, e.testPrice, e.startDay, e.days, e.assignment == Assignment::Lottery ? "lottery" : "alternate", e.covariates});
+    j["experiments"] = exps;
+    json adopted = json::array();
+    for (const auto& a : g.adopted) adopted.push_back({a.id, a.effectId, a.b, a.se});
+    j["adopted"] = adopted;
     return j;
 }
 
@@ -118,7 +161,7 @@ CommandReceipt refuse(CommandError e) { return CommandReceipt{false, e}; }
 
 void GameDeleter::operator()(Game* game) const { delete game; }
 
-GamePtr newGame(const GameData& data, std::uint64_t seed) {
+GamePtr newGame(const GameData& data, std::uint64_t seed, GameMode mode) {
     GamePtr g(new Game());
     g->data = data;
     g->seed = seed;
@@ -126,16 +169,21 @@ GamePtr newGame(const GameData& data, std::uint64_t seed) {
     g->world.cash = data.store.startCash;
     g->world.reputation = data.store.startReputation;
     initialStock(*g);
-    g->beliefs = initialBeliefs(data);
+    g->mode = mode;
+    if (mode == GameMode::Causal) {
+        std::vector<std::string> problems;
+        g->hidden = loadHiddenEvents(data.assetsDir, problems);
+    }
+    refreshBeliefs(*g);
     beginDay(*g);
     return g;
 }
 
-GamePtr newSceneGame(const GameData& data) { return newGame(data, 1); }
+GamePtr newSceneGame(const GameData& data, GameMode mode) { return newGame(data, 1, mode); }
 
-GamePtr newGameFromClock(const GameData& data) {
+GamePtr newGameFromClock(const GameData& data, GameMode mode) {
     const auto now = std::chrono::system_clock::now().time_since_epoch().count();
-    return newGame(data, fnv1a64(std::to_string(now)));
+    return newGame(data, fnv1a64(std::to_string(now)), mode);
 }
 
 const GameData& gameData(const Game& g) { return g.data; }
@@ -163,6 +211,7 @@ CommandReceipt setPrice(Game& g, const std::string& productId, Yen price) {
     if (g.world.phase != 0) return refuse(CommandError::NotMorning);
     const ProductDef* p = g.data.product(productId);
     if (!p) return refuse(CommandError::Unknown);
+    if (const ExperimentPlan* e = runningExperiment(g); e && e->productId == productId) return refuse(CommandError::Locked);
     const double ratio = static_cast<double>(price) / static_cast<double>(p->basePrice);
     if (price < 1 || ratio < g.data.store.minPriceRatio || ratio > g.data.store.maxPriceRatio) return refuse(CommandError::BadValue);
     g.world.prices[productId] = price;
@@ -198,7 +247,12 @@ int advance(Game& g, AdvanceMode mode) {
     while (!g.world.gameOver) {
         const size_t noticesBefore = g.notices.size();
         DayResult r = g.today;
-        runBusinessAndClose(g.data, g.truth, g.seed, g.world, r);
+        applyExperimentPrice(g);
+        const Causes hidden = g.mode == GameMode::Causal ? hiddenCausesOf(g.hidden, g.seed, g.world.day) : Causes{};
+        runBusinessAndClose(g.data, g.truth, g.seed, g.world, r, hidden);
+        for (const auto& e : g.experiments)
+            if (e.startDay + e.days == g.world.day)
+                g.notices.push_back(Notice{r.day, "実験 " + e.id + " が終わりました。実験の窓で結果を見られます。", true});
         recordDay(g.data, r, g.world, g.obs);
         raiseNotices(g, r);
         ++days;
@@ -287,7 +341,23 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
             g->obs.products.push_back(ProductDay{p[0], p[1], p[2].get<std::array<int, 3>>(), p[3].get<std::array<bool, 3>>(), p[4], p[5]});
         for (const auto& c : j.at("obs").at("causes")) g->obs.causes.push_back(DayCauses{c[0], c[1].get<Causes>()});
         for (const auto& n : j.at("notices")) g->notices.push_back(Notice{n[0], n[1], n[2]});
-        g->beliefs = initialBeliefs(data);
+        g->mode = j.at("mode") == "causal" ? GameMode::Causal : GameMode::Basic;
+        g->inquiredDay = j.at("inquiredDay");
+        for (const auto& h : j.at("hints")) g->obs.hints.push_back(Hint{h[0], h[1], h[2]});
+        for (const auto& e : j.at("experiments")) {
+            ExperimentPlan plan;
+            plan.id = e[0]; plan.productId = e[1]; plan.basePrice = e[2]; plan.testPrice = e[3]; plan.startDay = e[4]; plan.days = e[5];
+            plan.assignment = e[6] == "lottery" ? Assignment::Lottery : Assignment::Alternate;
+            plan.covariates = e[7].get<std::vector<std::string>>();
+            if (!data.product(plan.productId) || !validatePlan(plan).empty()) { error = "保存の実験が正しくありません"; return nullptr; }
+            g->experiments.push_back(plan);
+        }
+        for (const auto& a : j.at("adopted")) g->adopted.push_back(Evidence{a[0], a[1], a[2], a[3]});
+        if (g->mode == GameMode::Causal) {
+            std::vector<std::string> problems;
+            g->hidden = loadHiddenEvents(data.assetsDir, problems);
+        }
+        refreshBeliefs(*g);
         const json& t = j.at("today");
         g->today.day = t.at("day");
         if (g->today.day != g->world.day && !(g->world.gameOver && g->today.day == g->world.day - 1)) {
@@ -302,6 +372,72 @@ GamePtr loadGame(const GameData& data, const std::string& file, std::string& err
         error = "保存のファイルの中身が正しくありません";
         return nullptr;
     }
+}
+
+GameMode gameMode(const Game& g) { return g.mode; }
+const std::vector<ExperimentPlan>& experiments(const Game& g) { return g.experiments; }
+const std::vector<Evidence>& adoptedEvidence(const Game& g) { return g.adopted; }
+
+CommandReceipt inquire(Game& g) {
+    if (g.mode != GameMode::Causal || g.world.gameOver || g.inquiredDay == g.world.day) return refuse(CommandError::Locked);
+    if (g.world.phase != 0) return refuse(CommandError::NotMorning);
+    g.inquiredDay = g.world.day;
+    const int day = g.world.day;
+    const std::vector<std::string> active = activeHiddenEffects(g.hidden, g.seed, day);
+    std::string effectId;
+    if (!active.empty()) {
+        if (uniform(g.seed, "hint", "", day) < 0.6) effectId = active[draw(g.seed, "hint", "pick", day) % active.size()];
+    } else if (uniform(g.seed, "hint", "", day) < 0.2) {
+        std::vector<std::string> decoys;
+        for (const auto& e : g.data.effects) if (e.id.rfind("eff_decoy_", 0) == 0) decoys.push_back(e.id);
+        if (!decoys.empty()) effectId = decoys[draw(g.seed, "hint", "pick", day) % decoys.size()];
+    }
+    if (effectId.empty()) {
+        g.notices.push_back(Notice{day - 1, "聞き込み：手がかりはありませんでした。", false});
+        return CommandReceipt{true, CommandError::None};
+    }
+    std::string label;
+    for (const auto& e : g.data.effects) if (e.id == effectId) label = e.label;
+    const std::string text = "聞き込み：「" + label + "」という話を聞きました。仮説の図に加えました。";
+    g.obs.hints.push_back(Hint{day, effectId, text});
+    g.notices.push_back(Notice{day - 1, text, false});
+    refreshBeliefs(g);
+    return CommandReceipt{true, CommandError::None};
+}
+
+CommandReceipt startExperiment(Game& g, ExperimentPlan plan) {
+    if (g.mode != GameMode::Causal || g.world.gameOver || runningExperiment(g)) return refuse(CommandError::Locked);
+    if (g.world.phase != 0) return refuse(CommandError::NotMorning);
+    const ProductDef* p = g.data.product(plan.productId);
+    if (!p) return refuse(CommandError::Unknown);
+    plan.id = "exp" + std::to_string(g.experiments.size() + 1);
+    plan.basePrice = g.world.prices.count(p->id) ? g.world.prices.at(p->id) : p->basePrice;
+    plan.startDay = g.world.day;
+    const double ratio = static_cast<double>(plan.testPrice) / static_cast<double>(p->basePrice);
+    if (plan.testPrice < 1 || ratio < g.data.store.minPriceRatio || ratio > g.data.store.maxPriceRatio) return refuse(CommandError::BadValue);
+    if (!validatePlan(plan).empty()) return refuse(CommandError::BadValue);
+    g.experiments.push_back(plan);
+    return CommandReceipt{true, CommandError::None};
+}
+
+bool experimentFinished(const Game& g, const std::string& id) {
+    for (const auto& e : g.experiments) if (e.id == id) return g.world.day >= e.startDay + e.days;
+    return false;
+}
+
+ExperimentResult experimentResult(const Game& g, const std::string& id) {
+    for (const auto& e : g.experiments) if (e.id == id) return analyseExperiment(e, g.obs, deriveSeed(g.seed, "belief"));
+    return ExperimentResult{};
+}
+
+CommandReceipt adoptEstimate(Game& g, const std::string& id) {
+    if (g.mode != GameMode::Causal || !experimentFinished(g, id)) return refuse(CommandError::Locked);
+    for (const auto& a : g.adopted) if (a.id == id) return refuse(CommandError::Locked);
+    const ExperimentResult r = experimentResult(g, id);
+    if (!r.ok) return refuse(CommandError::Locked);
+    g.adopted.push_back(r.estimate);
+    refreshBeliefs(g);
+    return CommandReceipt{true, CommandError::None};
 }
 
 }  // namespace sm
